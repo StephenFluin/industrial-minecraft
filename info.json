@@ -1,9 +1,9 @@
 {
   "name": "industrial-minecraft",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "title": "Industrial Minecraft for Factorio",
   "author": "Stephen Fluin",
   "factorio_version": "2.1",
   "dependencies": ["base >= 2.1.0", "? space-age", "? quality"],
-  "description": "An early-game overhaul in the spirit of IndustrialCraft 2 and Mekanism. No burner mining drills: dig by hand, build a furnace, then wire up a burner generator, macerators for ore doubling, solar panels and BatBoxes, wind turbines, lava-fed geothermal generators, and a quarry that mines a whole area. Then climb Mekanism-style factory tiers and 4x/5x ore processing, and Powah-style crystals, energy cells, solar panels, furnators, magmators and a compact reactor."
+  "description": "An early-game overhaul in the spirit of IndustrialCraft 2 and Mekanism. No burner mining drills: dig by hand, build a furnace, then wire up a burner generator, macerators for ore doubling, solar panels and BatBoxes, wind turbines, lava-fed geothermal generators, and a quarry that mines a whole area. Then climb Mekanism-style factory tiers and 4x/5x ore processing, and Powah-style crystals, energy cells, solar panels, furnators, magmators and a compact reactor. Also includes a Refined Storage-style item network, Mystical Agriculture-style essence farming and Flux Networks-style wireless power."
 }

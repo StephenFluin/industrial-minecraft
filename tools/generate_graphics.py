@@ -324,6 +324,43 @@ def energizing_rod(tier, color):
     icon.save(ICONS / f"energizing-rod-{tier}.png")
 
 
+ESSENCE = {
+    "inferium": (140, 190, 40), "prudentium": (40, 170, 70), "tertium": (235, 140, 40),
+    "imperium": (60, 130, 230), "supremium": (215, 50, 50),
+    "stone": (150, 150, 150), "wood": (150, 105, 60), "coal": (60, 60, 66), "copper": (215, 125, 80),
+    "iron": (170, 190, 210), "sulfur": (235, 215, 60), "uranium": (110, 235, 70),
+}
+
+
+def essence_icon(name, color):
+    img = canvas(64)
+    d = ImageDraw.Draw(img)
+    cx, cy = 32, 33
+    for k in range(10):
+        t = k / 9
+        r = 19 * (1 - t * 0.85)
+        ox, oy = -5 * t, -6 * t
+        d.ellipse([(cx + ox - r) * SS, (cy + oy - r) * SS, (cx + ox + r) * SS, (cy + oy + r) * SS],
+                  fill=shade(color, 0.6 + 0.9 * t))
+    d.ellipse([(cx - 19) * SS, (cy - 19) * SS, (cx + 19) * SS, (cy + 19) * SS], outline=shade(color, 0.4), width=SS)
+    d.ellipse([(cx - 11) * SS, (cy - 13) * SS, (cx - 5) * SS, (cy - 8) * SS], fill=(255, 255, 255, 220))
+    return save_icon(add_glow(drop_shadow(img), color), name)
+
+
+def seeds_icon(name, color):
+    img = canvas(64)
+    d = ImageDraw.Draw(img)
+    for cx, cy, ang in [(22, 26, -0.6), (42, 28, 0.5), (30, 44, 0.1), (46, 46, -0.9), (16, 44, 0.9)]:
+        seed = Image.new("RGBA", img.size, (0, 0, 0, 0))
+        sd = ImageDraw.Draw(seed)
+        sd.ellipse([(cx - 6) * SS, (cy - 10) * SS, (cx + 6) * SS, (cy + 10) * SS], fill=shade(color, 0.85),
+                   outline=shade(color, 0.4), width=SS)
+        sd.ellipse([(cx - 4) * SS, (cy - 8) * SS, (cx - 1) * SS, (cy + 2) * SS], fill=shade(color, 1.35))
+        seed = seed.rotate(math.degrees(ang), center=(cx * SS, cy * SS), resample=Image.BICUBIC)
+        img = Image.alpha_composite(img, seed)
+    return save_icon(drop_shadow(img), name)
+
+
 def save_icon(img, name):
     out = finish(img, 64)
     out.save(ICONS / f"{name}.png")
@@ -465,6 +502,14 @@ def main():
     for tier, color in POWAH.items():
         energizing_rod(tier, color)
         capacitor_icon("basic-capacitor" if tier == "starter" else f"{tier}-capacitor", color)
+    for kind, color in ESSENCE.items():
+        essence_icon(f"{kind}-essence", color)
+        seeds_icon(f"{kind}-seeds", color)
+    ingot_icon("quartz-enriched-iron", (225, 228, 235))
+    circuit_icon("basic-processor", (120, 170, 220))
+    circuit_icon("advanced-processor", (90, 220, 240))
+    dust_icon("flux-dust", (150, 60, 190), 10)
+    gem_icon("flux-core", (150, 60, 190), sides=8)
     dust_icon("dielectric-paste", (70, 80, 110), 9, grain=3.2)
     rod_item_icon("dielectric-rod", (80, 92, 130))
     casing_icon("dielectric-casing", (95, 105, 140))

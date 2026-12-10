@@ -1,4 +1,11 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.4.0
+Date: 2026-12-10
+  Features:
+    - Refined Storage: storage controller, storage interfaces that all open one shared inventory, and 1k to 64k storage drives.
+    - Mystical Agriculture: essence farm, five essence tiers, and seeds that grow stone, wood, coal, copper, iron, sulfur and uranium.
+    - Flux Networks: flux plugs, flux points and flux storage for wireless power, including between surfaces.
+---------------------------------------------------------------------------------------------------
 Version: 0.3.0
 Date: 2026-12-10
   Features:

@@ -69,6 +69,38 @@ Magmators get more energy from each unit of lava as they tier up (1.25× to 3×)
 The **Compact reactor** burns uranium fuel cells straight into 30 MW with no heat pipes or turbines, at the cost of
 the vanilla reactor's neighbour bonus.
 
+## Refined Storage, Mystical Agriculture and Flux Networks
+
+**Storage network (Refined Storage).** A **Storage controller** needs power and brings every **Storage interface**
+within 24 tiles online. All online interfaces on a surface open the same inventory, so an inserter can put items in at
+one end of the base and another can take them out at the other. **Storage drives** in range set how much the network
+holds:
+
+| Drive | 1k | 4k | 16k | 64k |
+| --- | --- | --- | --- | --- |
+| Slots | 16 | 48 | 128 | 320 |
+
+The network tops out at 480 slots. The controller draws 100 kW plus 20 kW per interface and 1 kW per slot. Without a
+powered controller in range an interface locks, but the items stay in the network until one comes back. Each surface
+has its own network. Components are quartz enriched iron (infuser) and processors.
+
+**Essence farming (Mystical Agriculture).** An **Essence farm** turns one seed and 100 water into 16 essence in a
+minute. Planting uses up the seed, and 4 essence make a new one, so a farm nets 12 essence a minute. Inferium essence
+refines 4:1 up through prudentium, tertium, imperium and supremium. A resource seed is infused once from inferium
+seeds, 8 essence of its tier and 20 of the resource; after that the crop pays for its own seeds.
+
+| Crop | Stone, wood | Coal, copper | Iron | Sulfur | Uranium |
+| --- | --- | --- | --- | --- | --- |
+| Tier | Inferium | Prudentium | Tertium | Imperium | Supremium |
+
+Eight essence become eight of the resource (16 wood, 2 uranium ore). A farm is about 0.2 ore a second: slow, but it
+never runs out, and farms take speed and productivity modules.
+
+**Wireless power (Flux Networks).** A **Flux plug** takes surplus power off the electric network it stands in and a
+**Flux point** supplies it to the network it stands in, 20 MW each, on any surface. Each **Flux storage** adds 500 MJ
+of buffer. Plugs and points behave like accumulators: plugs only take power nobody else wants, and points only supply
+when the local generators fall short. There is one flux network per force.
+
 ## Design notes
 
 - **Productivity compounds.** Every ore stage allows productivity, and every ore machine above the starter macerator

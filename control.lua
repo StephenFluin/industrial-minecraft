@@ -3,6 +3,11 @@
 --   * draws the quarry frame and its working "arm"
 --   * drives wind turbine output from a slowly drifting wind speed
 --   * beams power from energizing rods into energizing orbs
+--   * runs the storage network and the flux network (see scripts/)
+
+local storage_network = require("scripts.storage_network")
+local flux_network = require("scripts.flux")
+local modules = {storage_network, flux_network}
 
 local QUARRY = "imf-quarry"
 local TURBINE = "imf-wind-turbine"
@@ -39,6 +44,7 @@ local function setup_storage()
   storage.orbs = storage.orbs or {}
   storage.wind = storage.wind or 0.6
   storage.wind_target = storage.wind_target or 0.6
+  for _, module in ipairs(modules) do module.setup() end
 end
 
 ---------------------------------------------------------------------------
@@ -234,6 +240,10 @@ local function on_built(event)
   elseif ROD_INFO[entity.name] then
     -- Let nearby orbs notice the new rod straight away.
     for _, orb in pairs(storage.orbs) do orb.next_scan = 0 end
+  else
+    for _, module in ipairs(modules) do
+      if module.on_built(entity) then break end
+    end
   end
 end
 
@@ -244,8 +254,13 @@ local function rescan()
   storage.quarries = {}
   storage.turbines = {}
   storage.orbs = {}
+  local names = {QUARRY, TURBINE, ORB}
+  for _, module in ipairs(modules) do
+    module.reset()
+    for _, name in ipairs(module.names) do names[#names + 1] = name end
+  end
   for _, surface in pairs(game.surfaces) do
-    for _, entity in pairs(surface.find_entities_filtered{name = {QUARRY, TURBINE, ORB}}) do
+    for _, entity in pairs(surface.find_entities_filtered{name = names}) do
       on_built({entity = entity})
     end
   end
@@ -253,6 +268,9 @@ end
 
 local filters = {{filter = "name", name = QUARRY}, {filter = "name", name = TURBINE}, {filter = "name", name = ORB}}
 for _, name in ipairs(ROD_NAMES) do filters[#filters + 1] = {filter = "name", name = name} end
+for _, module in ipairs(modules) do
+  for _, name in ipairs(module.names) do filters[#filters + 1] = {filter = "name", name = name} end
+end
 script.on_event(defines.events.on_built_entity, on_built, filters)
 script.on_event(defines.events.on_robot_built_entity, on_built, filters)
 script.on_event(defines.events.on_space_platform_built_entity, on_built, filters)
@@ -262,7 +280,11 @@ script.on_event(defines.events.on_entity_cloned, on_built, filters)
 
 script.on_nth_tick(ARM_INTERVAL, update_quarry_arms)
 script.on_nth_tick(WIND_INTERVAL, update_wind)
-script.on_nth_tick(ORB_INTERVAL, update_orbs)
+script.on_nth_tick(ORB_INTERVAL, function(event)
+  update_orbs(event)
+  flux_network.update(event)
+end)
+script.on_nth_tick(storage_network.interval, storage_network.update)
 
 script.on_event(defines.events.on_runtime_mod_setting_changed, function(event)
   if event.setting == "imf-quarry-effects" then refresh_quarry_frames() end
@@ -285,6 +307,8 @@ end)
 
 remote.add_interface("industrial-minecraft", {
   get_wind = function() return storage.wind end,
+  -- Stored flux energy in joules, by force index.
+  get_flux_pool = function() return storage.flux.pool end,
   set_wind = function(value)
     storage.wind = math.max(0, math.min(1, value))
     storage.wind_target = storage.wind
