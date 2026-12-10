@@ -1,0 +1,10 @@
+---------------------------------------------------------------------------------------------------
+Version: 0.1.0
+Date: 2026-12-10
+  Features:
+    - Burner mining drill removed; freeplay starts with hand mining and an Iron pickaxe upgrade.
+    - Burner generator, Macerator (ore doubling), Basic electric furnace and Machine casing.
+    - Quarry that mines every ore in a 25x25 area, with a drawn frame and working arm.
+    - Basic solar panel, BatBox and Wind turbine with drifting wind speed.
+    - Lava vents, Lava pump and Geothermal generator.
+    - Ore washer for ore tripling.
