@@ -1,4 +1,13 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.5.0
+Date: 2026-12-10
+  Graphics:
+    - Machines are no longer flat-tinted. Each one has a material body (iron, dark Powah metal, pale Mekanism casing, wood, basalt) with its painted parts recoloured separately in the machine or tier colour.
+    - Powah tiers, the reactor, lava machines and the storage network glow in their accent colour at night.
+    - New original sprites for the energizing orb, essence farm, storage drives and the flux plug, point and storage.
+    - Lava vents are molten rock instead of tinted oil. The quarry is hazard yellow with a striped frame.
+    - Item icons match the new machine sprites.
+---------------------------------------------------------------------------------------------------
 Version: 0.4.0
 Date: 2026-12-10
   Features:

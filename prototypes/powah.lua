@@ -78,8 +78,8 @@ component("imf-thermoelectric-plate", "f", {i("copper-plate", 2), i("imf-dielect
 -- Energizing orb
 ---------------------------------------------------------------------------
 do
-  local tint = {r = 0.75, g = 0.6, b = 1.0}
-  local icons = lib.tinted_icon("__base__/graphics/icons/centrifuge.png", tint)
+  local tint = {r = 0.78, g = 0.6, b = 1.0}
+  local icons = {{icon = lib.icon("energizing-orb"), icon_size = 64}}
   local e = lib.derive("assembling-machine", "centrifuge", "imf-energizing-orb", icons)
   e.crafting_categories = {"imf-energizing"}
   e.crafting_speed = 1
@@ -98,7 +98,39 @@ do
     render_no_power_icon = false,
     render_no_network_icon = false
   }
-  lib.tint_graphics(e.graphics_set, tint)
+  -- Original art: a glass sphere over a pedestal, with a pulsing core while it works.
+  e.graphics_set =
+  {
+    animation =
+    {
+      layers =
+      {
+        {filename = lib.custom("energizing-orb-shadow"), width = 288, height = 160, scale = 0.5, shift = {0.5, -0.08}, draw_as_shadow = true},
+        {filename = lib.custom("energizing-orb"), width = 224, height = 256, scale = 0.5, shift = {0, -1}}
+      }
+    },
+    working_visualisations =
+    {
+      {
+        fadeout = true,
+        animation =
+        {
+          filename = lib.custom("energizing-orb-working"),
+          width = 224,
+          height = 256,
+          frame_count = 16,
+          line_length = 8,
+          animation_speed = 0.4,
+          scale = 0.5,
+          shift = {0, -1},
+          tint = tint,
+          draw_as_glow = true
+        }
+      }
+    }
+  }
+  e.icon_draw_specification = {shift = {0, -0.9}, scale = 0.8}
+  e.circuit_connector = nil
   new[#new + 1] = e
   new[#new + 1] = machine_item("imf-energizing-orb", "imf-powah-cells", "a[orb]", icons, 10)
   new[#new + 1] = recipe("imf-energizing-orb", nil, 5,
@@ -146,13 +178,13 @@ local LAVA_KJ = 40
 
 local kinds =
 {
-  {id = "energy-cell", type = "accumulator", start = "imf-batbox", icon = "accumulator", subgroup = "imf-powah-cells",
+  {id = "energy-cell", type = "accumulator", start = "imf-batbox", set = "cell", body = lib.material.dark, subgroup = "imf-powah-cells",
     extra = {i("imf-dielectric-rod", 2)}},
-  {id = "solar-panel", type = "solar-panel", start = "imf-solar-panel", icon = "solar-panel", subgroup = "imf-powah-solar",
+  {id = "solar-panel", type = "solar-panel", start = "imf-solar-panel", set = "solar", body = {r = 0.16, g = 0.2, b = 0.36}, subgroup = "imf-powah-solar",
     extra = {i("imf-photoelectric-pane", 2)}},
-  {id = "furnator", type = "burner-generator", start = "imf-generator", icon = "steam-engine", subgroup = "imf-powah-furnators",
+  {id = "furnator", type = "burner-generator", start = "imf-generator", set = "engine", body = lib.material.dark, subgroup = "imf-powah-furnators",
     extra = {i("imf-dielectric-casing", 1)}},
-  {id = "magmator", type = "generator", start = "imf-geothermal-generator", icon = "steam-engine", subgroup = "imf-powah-magmators",
+  {id = "magmator", type = "generator", start = "imf-geothermal-generator", set = "engine", body = {r = 0.52, g = 0.34, b = 0.32}, subgroup = "imf-powah-magmators",
     extra = {i("imf-thermoelectric-plate", 2)}}
 }
 
@@ -166,23 +198,22 @@ local function apply(kind, tier, e)
       input_flow_limit = tier.cell[2],
       output_flow_limit = tier.cell[2]
     }
-    lib.tint_graphics(e.chargable_graphics, tier.tint)
+    lib.restyle(e.chargable_graphics, lib.material.dark, tier.tint, true)
   elseif kind.id == "solar-panel" then
     e.production = tier.solar
-    lib.tint_graphics(e.picture, tier.tint)
-    lib.tint_graphics(e.overlay, tier.tint)
+    lib.restyle(e.picture, {r = 0.16, g = 0.2, b = 0.36}, tier.tint, true)
   elseif kind.id == "furnator" then
     e.max_power_output = tier.furnator[1]
     e.burner.effectivity = tier.furnator[2]
     e.burner.emissions_per_minute = {pollution = tier.furnator[3]}
     e.burner.fuel_inventory_size = 3
-    lib.tint_graphics(e.animation, tier.tint)
+    lib.restyle(e.animation, lib.material.dark, tier.tint, true)
   else
     local m = tier.magmator
     e.fluid_usage_per_tick = m.lava / 60
     e.effectivity = m.effectivity
     e.max_power_output = (m.lava * LAVA_KJ * m.effectivity) .. "kW"
-    lib.tint_graphics(e.pictures, tier.tint)
+    lib.restyle(e.pictures, {r = 0.52, g = 0.34, b = 0.32}, tier.tint, true)
   end
 end
 
@@ -191,7 +222,7 @@ for _, kind in ipairs(kinds) do
   data.raw[kind.type][kind.start].fast_replaceable_group = "imf-" .. kind.id
   for index, tier in ipairs(tiers) do
     local name = "imf-" .. tier.id .. "-" .. kind.id
-    local icons = lib.tinted_icon("__base__/graphics/icons/" .. kind.icon .. ".png", tier.tint)
+    local icons = lib.skin_icons(kind.set, kind.body, tier.tint)
     local e = lib.derive(kind.type, kind.start, name, icons)
     apply(kind, tier, e)
     e.fast_replaceable_group = "imf-" .. kind.id
@@ -293,9 +324,11 @@ end
 do
   local reactor = data.raw.reactor["nuclear-reactor"]
   local tint = {r = 0.6, g = 1.0, b = 0.6}
-  local icons = lib.tinted_icon("__base__/graphics/icons/nuclear-reactor.png", tint)
+  local icons = lib.skin_icons("reactor", lib.material.dark, tint)
   local picture = table.deepcopy(reactor.picture)
-  lib.tint_graphics(picture, tint)
+  lib.reskin(picture, "reactor", lib.material.dark, tint, true)
+  local idle = table.deepcopy(picture)
+  lib.restyle(idle, nil, {r = 0.2, g = 0.35, b = 0.2}, false)
   new[#new + 1] =
   {
     type = "burner-generator",
@@ -324,7 +357,7 @@ do
       burnt_inventory_size = 1
     },
     animation = picture,
-    idle_animation = table.deepcopy(picture)
+    idle_animation = idle
   }
   new[#new + 1] = machine_item("imf-reactor", "imf-powah-cells", "z[reactor]", icons, 5)
   new[#new + 1] = recipe("imf-reactor", nil, 15,

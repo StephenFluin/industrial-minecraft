@@ -45,11 +45,26 @@ end
 -- Essence farm
 ---------------------------------------------------------------------------
 do
-  local tint = {r = 0.55, g = 1.0, b = 0.5}
+  local tint = {r = 0.75, g = 1.0, b = 0.45}
   local lab = data.raw.lab.lab
-  local icons = lib.tinted_icon("__base__/graphics/icons/lab.png", tint)
-  local animation = table.deepcopy(lab.on_animation)
-  lib.tint_graphics(animation, tint)
+  local icons = {{icon = lib.icon("essence-farm"), icon_size = 64}}
+  -- Original art: a raised planter whose crop buds glow.
+  local function layer(name, extra)
+    local l = {filename = lib.custom(name), width = 224, height = 224, scale = 0.5, shift = {0, -0.34}}
+    for k, v in pairs(extra or {}) do l[k] = v end
+    return l
+  end
+  local animation =
+  {
+    layers =
+    {
+      {filename = lib.custom("essence-farm-shadow"), width = 288, height = 224, scale = 0.5, shift = {0.5, -0.34}, draw_as_shadow = true},
+      layer("essence-farm"),
+      layer("essence-farm-mask", {tint = tint, draw_as_glow = true})
+    }
+  }
+  local working = layer("essence-farm-working",
+    {frame_count = 16, line_length = 8, animation_speed = 0.25, tint = {r = 0.8, g = 1.0, b = 0.5}, draw_as_glow = true})
   local water_box = table.deepcopy(data.raw["assembling-machine"]["assembling-machine-2"].fluid_boxes[1])
   water_box.filter = "water"
   new[#new + 1] =
@@ -75,7 +90,7 @@ do
     module_slots = 2,
     allowed_effects = {"consumption", "speed", "productivity", "pollution", "quality"},
     fluid_boxes = {water_box},
-    graphics_set = {animation = animation}
+    graphics_set = {animation = animation, working_visualisations = {{fadeout = true, animation = working}}}
   }
   new[#new + 1] =
   {

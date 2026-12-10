@@ -33,7 +33,7 @@ resource_autoplace.initialize_patch_set("imf-lava-vent", starting)
 local vent = table.deepcopy(data.raw.resource["crude-oil"])
 vent.name = "imf-lava-vent"
 vent.icon = nil
-vent.icons = lib.tinted_icon("__base__/graphics/icons/crude-oil-resource.png", lib.tints.lava)
+vent.icons = {{icon = "__industrial-minecraft__/graphics/icons/base/lava-vent.png", icon_size = 64}}
 vent.category = "imf-lava"
 vent.order = "a-z[imf-lava]"
 vent.minimum = 150000
@@ -60,8 +60,9 @@ vent.autoplace = resource_autoplace.resource_autoplace_settings
   regular_rq_factor_multiplier = 1,
   starting_rq_factor_multiplier = 1
 }
-lib.tint_graphics(vent.stages, lib.tints.lava)
-lib.tint_graphics(vent.stateless_visualisation, lib.tints.lava)
+-- The oil sprites, gradient-mapped into molten rock.
+lib.reskin(vent.stages, "lava-vent")
+lib.reskin(vent.stateless_visualisation, "lava-vent")
 data:extend({vent})
 
 -- Lava vents generate on Nauvis.

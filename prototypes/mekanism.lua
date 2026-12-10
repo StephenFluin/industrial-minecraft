@@ -120,7 +120,9 @@ for index, metal in ipairs({"iron", "copper"}) do
 end
 
 local function chem_machine(base, name, order, tint, category, energy)
-  local icons = lib.tinted_icon("__base__/graphics/icons/" .. base .. ".png", tint)
+  -- Mekanism look: a pale casing with one bright accent colour per machine.
+  local set = ({["chemical-plant"] = "chem", ["assembling-machine-2"] = "am2", ["assembling-machine-3"] = "am3"})[base]
+  local icons = set and lib.skin_icons(set, lib.material.mek, tint) or lib.tinted_icon("__base__/graphics/icons/" .. base .. ".png", tint)
   local e = lib.derive("assembling-machine", base, name, icons)
   e.crafting_categories = {category}
   e.crafting_speed = 1
@@ -128,7 +130,11 @@ local function chem_machine(base, name, order, tint, category, energy)
   e.module_slots = 2
   e.allowed_effects = {"consumption", "speed", "productivity", "pollution", "quality"}
   e.energy_source = {type = "electric", usage_priority = "secondary-input", emissions_per_minute = {pollution = 4}}
-  lib.tint_graphics(e.graphics_set, tint)
+  if set then
+    lib.reskin(e.graphics_set, set, lib.material.mek, tint)
+  else
+    lib.tint_graphics(e.graphics_set, tint)
+  end
   new[#new + 1] = e
   new[#new + 1] = machine_item(name, order, icons)
 end
@@ -172,9 +178,9 @@ local tiers =
 
 local kinds =
 {
-  {id = "crusher", start = "imf-macerator", group = "imf-macerator", icon = "assembling-machine-1",
+  {id = "crusher", start = "imf-macerator", group = "imf-macerator", set = "am1",
     effects = {"consumption", "speed", "productivity", "pollution", "quality"}},
-  {id = "smelter", start = "imf-electric-furnace", group = "furnace", icon = "electric-furnace"}
+  {id = "smelter", start = "imf-electric-furnace", group = "furnace", set = "furnace"}
 }
 
 for _, kind in ipairs(kinds) do
@@ -182,7 +188,7 @@ for _, kind in ipairs(kinds) do
   data.raw.furnace[kind.start].fast_replaceable_group = kind.group
   for index, tier in ipairs(tiers) do
     local name = "imf-" .. tier.id .. "-" .. kind.id
-    local icons = lib.tinted_icon("__base__/graphics/icons/" .. kind.icon .. ".png", tier.tint)
+    local icons = lib.skin_icons(kind.set, lib.material.mek, tier.tint)
     local e = lib.derive("furnace", kind.start, name, icons)
     e.crafting_speed = tier.speed
     e.energy_usage = tier[kind.id]
@@ -193,7 +199,7 @@ for _, kind in ipairs(kinds) do
     end
     e.fast_replaceable_group = kind.group
     e.max_health = 300 + index * 50
-    lib.tint_graphics(e.graphics_set, tier.tint)
+    lib.restyle(e.graphics_set, lib.material.mek, tier.tint)
     new[#new + 1] = e
     new[#new + 1] = machine_item(name, kind.id .. "-" .. index, icons)
     new[#new + 1] = recipe(name, nil, 3,

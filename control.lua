@@ -35,7 +35,7 @@ for _, tier in ipairs(ROD_TIERS) do
   ROD_INFO[name] = tier
 end
 
-local FRAME_COLOR = {r = 1, g = 0.8, b = 0.1, a = 0.7}
+local FRAME_COLOR = {r = 1, g = 0.8, b = 0.1, a = 0.9}
 local ARM_COLOR = {r = 1, g = 0.85, b = 0.2, a = 0.8}
 
 local function setup_storage()
@@ -82,7 +82,24 @@ local function register_quarry(entity)
     forces = {entity.force},
     visible = settings.global["imf-quarry-effects"].value
   }
-  storage.quarries[entity.unit_number] = {entity = entity, frame = frame}
+  -- Black dashes over the yellow outline make a hazard-striped frame.
+  local stripes = {}
+  local corners = {{-radius, -radius}, {radius, -radius}, {radius, radius}, {-radius, radius}}
+  for index = 1, 4 do
+    stripes[index] = rendering.draw_line{
+      color = {r = 0.05, g = 0.05, b = 0.05, a = 0.85},
+      width = 3,
+      dash_length = 0.5,
+      gap_length = 0.5,
+      from = {entity = entity, offset = corners[index]},
+      to = {entity = entity, offset = corners[index % 4 + 1]},
+      surface = entity.surface,
+      draw_on_ground = true,
+      forces = {entity.force},
+      visible = settings.global["imf-quarry-effects"].value
+    }
+  end
+  storage.quarries[entity.unit_number] = {entity = entity, frame = frame, stripes = stripes}
 end
 
 local function update_quarry_arms()
@@ -112,6 +129,9 @@ local function refresh_quarry_frames()
   local visible = settings.global["imf-quarry-effects"].value
   for _, quarry in pairs(storage.quarries) do
     if quarry.frame and quarry.frame.valid then quarry.frame.visible = visible end
+    for _, stripe in pairs(quarry.stripes or {}) do
+      if stripe.valid then stripe.visible = visible end
+    end
   end
 end
 
@@ -250,6 +270,9 @@ end
 local function rescan()
   for _, quarry in pairs(storage.quarries) do
     if quarry.frame and quarry.frame.valid then quarry.frame.destroy() end
+    for _, stripe in pairs(quarry.stripes or {}) do
+      if stripe.valid then stripe.destroy() end
+    end
   end
   storage.quarries = {}
   storage.turbines = {}

@@ -1,5 +1,18 @@
 local lib = require("prototypes.lib")
 local T = lib.tints
+local M = lib.material
+
+-- Accent colours for the starter machines.
+local A =
+{
+  fire = {r = 1.0, g = 0.55, b = 0.18},
+  steel = {r = 0.45, g = 0.6, b = 0.95},
+  copper = {r = 1.0, g = 0.6, b = 0.3},
+  water = {r = 0.3, g = 0.62, b = 1.0},
+  black = {r = 0.1, g = 0.1, b = 0.1},
+  frame = {r = 0.78, g = 0.8, b = 0.85},
+  lava = {r = 1.0, g = 0.5, b = 0.1}
+}
 
 local function machine_item(name, subgroup, order, icons, stack)
   return
@@ -21,11 +34,11 @@ local new = {}
 ---------------------------------------------------------------------------
 do
   local engine = data.raw.generator["steam-engine"]
-  local icons = lib.tinted_icon("__base__/graphics/icons/steam-engine.png", T.generator)
+  local icons = lib.skin_icons("engine", M.iron, A.fire)
   local north = table.deepcopy(engine.pictures.north.animation)
   local east = table.deepcopy(engine.pictures.east.animation)
-  lib.tint_graphics(north, T.generator)
-  lib.tint_graphics(east, T.generator)
+  lib.reskin(north, "engine", M.iron, A.fire)
+  lib.reskin(east, "engine", M.iron, A.fire)
   new[#new + 1] =
   {
     type = "burner-generator",
@@ -75,7 +88,7 @@ end
 -- Macerator: a furnace-style machine, just feed it ore.
 ---------------------------------------------------------------------------
 do
-  local icons = lib.tinted_icon("__base__/graphics/icons/assembling-machine-1.png", T.macerator)
+  local icons = lib.skin_icons("am1", M.iron, A.steel)
   local e = lib.derive("assembling-machine", "assembling-machine-1", "imf-macerator", icons)
   e.type = "furnace"
   e.crafting_categories = {"imf-macerating"}
@@ -88,7 +101,7 @@ do
   e.fluid_boxes = nil
   e.fluid_boxes_off_when_no_fluid_recipe = nil
   e.ingredient_count = nil
-  lib.tint_graphics(e.graphics_set, T.macerator)
+  lib.reskin(e.graphics_set, "am1", M.iron, A.steel)
   new[#new + 1] = e
   new[#new + 1] = machine_item("imf-macerator", "imf-machines", "a[macerator]", icons)
 end
@@ -97,7 +110,7 @@ end
 -- Basic electric furnace: stone-furnace speed, no fuel.
 ---------------------------------------------------------------------------
 do
-  local icons = lib.tinted_icon("__base__/graphics/icons/electric-furnace.png", T.furnace)
+  local icons = lib.skin_icons("furnace", M.iron, A.copper)
   local e = lib.derive("furnace", "electric-furnace", "imf-electric-furnace", icons)
   e.crafting_speed = 1
   e.energy_usage = "90kW"
@@ -105,7 +118,7 @@ do
   e.energy_source = {type = "electric", usage_priority = "secondary-input", emissions_per_minute = {pollution = 0.5}}
   e.fast_replaceable_group = "furnace"
   e.next_upgrade = nil
-  lib.tint_graphics(e.graphics_set, T.furnace)
+  lib.reskin(e.graphics_set, "furnace", M.iron, A.copper)
   new[#new + 1] = e
   new[#new + 1] = machine_item("imf-electric-furnace", "imf-machines", "b[electric-furnace]", icons)
 end
@@ -114,7 +127,7 @@ end
 -- Ore washer: 3x ore processing with water.
 ---------------------------------------------------------------------------
 do
-  local icons = lib.tinted_icon("__base__/graphics/icons/chemical-plant.png", T.washer)
+  local icons = lib.skin_icons("chem", M.mek, A.water)
   local e = lib.derive("assembling-machine", "chemical-plant", "imf-ore-washer", icons)
   e.crafting_categories = {"imf-washing"}
   e.crafting_speed = 1
@@ -122,7 +135,7 @@ do
   e.module_slots = 2
   e.allowed_effects = {"consumption", "speed", "productivity", "pollution", "quality"}
   e.energy_source = {type = "electric", usage_priority = "secondary-input", emissions_per_minute = {pollution = 3}}
-  lib.tint_graphics(e.graphics_set, T.washer)
+  lib.reskin(e.graphics_set, "chem", M.mek, A.water)
   new[#new + 1] = e
   new[#new + 1] = machine_item("imf-ore-washer", "imf-machines", "c[ore-washer]", icons)
 end
@@ -132,7 +145,7 @@ end
 ---------------------------------------------------------------------------
 do
   local radius = settings.startup["imf-quarry-radius"].value
-  local icons = lib.tinted_icon("__base__/graphics/icons/electric-mining-drill.png", T.quarry)
+  local icons = lib.skin_icons("drill", M.hazard, A.black)
   local e = lib.derive("mining-drill", "electric-mining-drill", "imf-quarry", icons)
   e.resource_searching_radius = radius + 0.49
   e.mining_speed = 1
@@ -140,8 +153,9 @@ do
   e.module_slots = 2
   e.max_health = 500
   e.energy_source = {type = "electric", usage_priority = "secondary-input", emissions_per_minute = {pollution = 15}}
-  lib.tint_graphics(e.graphics_set, T.quarry)
-  lib.tint_graphics(e.wet_mining_graphics_set, T.quarry)
+  -- BuildCraft colours: hazard yellow with black trim.
+  lib.reskin(e.graphics_set, "drill", M.hazard, A.black)
+  lib.reskin(e.wet_mining_graphics_set, "drill", M.hazard, A.black)
   new[#new + 1] = e
   new[#new + 1] = machine_item("imf-quarry", "imf-machines", "d[quarry]", icons, 10)
 end
@@ -150,18 +164,17 @@ end
 -- Basic solar panel and BatBox.
 ---------------------------------------------------------------------------
 do
-  local icons = lib.tinted_icon("__base__/graphics/icons/solar-panel.png", T.solar)
+  local icons = lib.skin_icons("solar", M.cells, A.frame)
   local e = lib.derive("solar-panel", "solar-panel", "imf-solar-panel", icons)
   e.production = "20kW"
   e.max_health = 120
-  lib.tint_graphics(e.picture, T.solar)
-  lib.tint_graphics(e.overlay, T.solar)
+  lib.reskin(e.picture, "solar", M.cells, A.frame)
   new[#new + 1] = e
   new[#new + 1] = machine_item("imf-solar-panel", "imf-power", "b[solar]", icons)
 end
 
 do
-  local icons = lib.tinted_icon("__base__/graphics/icons/accumulator.png", T.batbox)
+  local icons = lib.skin_icons("cell", M.wood, A.copper)
   local e = lib.derive("accumulator", "accumulator", "imf-batbox", icons)
   e.max_health = 100
   e.energy_source =
@@ -172,7 +185,7 @@ do
     input_flow_limit = "60kW",
     output_flow_limit = "60kW"
   }
-  lib.tint_graphics(e.chargable_graphics, T.batbox)
+  lib.reskin(e.chargable_graphics, "cell", M.wood, A.copper)
   new[#new + 1] = e
   new[#new + 1] = machine_item("imf-batbox", "imf-power", "c[batbox]", icons)
 end
@@ -246,20 +259,20 @@ end
 -- Lava pump and geothermal generator.
 ---------------------------------------------------------------------------
 do
-  local icons = lib.tinted_icon("__base__/graphics/icons/pumpjack.png", T.lava_pump)
+  local icons = lib.skin_icons("pumpjack", M.basalt, A.lava)
   local e = lib.derive("mining-drill", "pumpjack", "imf-lava-pump", icons)
   e.resource_categories = {"imf-lava"}
   e.energy_usage = "60kW"
   e.module_slots = 0
   e.energy_source = {type = "electric", usage_priority = "secondary-input", emissions_per_minute = {pollution = 2}}
-  lib.tint_graphics(e.graphics_set, T.lava_pump)
-  lib.tint_graphics(e.base_picture, T.lava_pump)
+  lib.reskin(e.graphics_set, "pumpjack", M.basalt, A.lava, true)
+  lib.reskin(e.base_picture, "pumpjack", M.basalt, A.lava, true)
   new[#new + 1] = e
   new[#new + 1] = machine_item("imf-lava-pump", "imf-power", "e[lava-pump]", icons, 20)
 end
 
 do
-  local icons = lib.tinted_icon("__base__/graphics/icons/steam-engine.png", T.geothermal)
+  local icons = lib.skin_icons("engine", M.basalt, A.lava)
   local e = lib.derive("generator", "steam-engine", "imf-geothermal-generator", icons)
   e.burns_fluid = true
   e.scale_fluid_usage = true
@@ -271,7 +284,7 @@ do
   e.fluid_box.filter = "imf-lava"
   e.fluid_box.minimum_temperature = nil
   e.smoke = nil
-  lib.tint_graphics(e.pictures, T.geothermal)
+  lib.reskin(e.pictures, "engine", M.basalt, A.lava, true)
   new[#new + 1] = e
   new[#new + 1] = machine_item("imf-geothermal-generator", "imf-power", "f[geothermal]", icons, 20)
 end

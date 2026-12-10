@@ -6,7 +6,7 @@ local shared = require("shared")
 
 local function i(name, amount) return {type = "item", name = name, amount = amount} end
 
-local RS_TINT = {r = 0.55, g = 0.8, b = 1.0}
+local RS_TINT = {r = 0.3, g = 0.85, b = 1.0}
 
 local new =
 {
@@ -65,9 +65,9 @@ recipe("imf-advanced-processor", nil, 4, {i("imf-basic-processor", 1), i("imf-qu
 ---------------------------------------------------------------------------
 do
   local roboport = data.raw.roboport.roboport
-  local icons = lib.tinted_icon("__base__/graphics/icons/roboport.png", RS_TINT)
+  local icons = lib.skin_icons("roboport", lib.material.dark, RS_TINT)
   local picture = table.deepcopy(roboport.base)
-  lib.tint_graphics(picture, RS_TINT)
+  lib.reskin(picture, "roboport", lib.material.dark, RS_TINT, true)
   new[#new + 1] =
   {
     type = "electric-energy-interface",
@@ -108,14 +108,14 @@ end
 -- Storage interface: every online interface on a surface opens the same inventory.
 ---------------------------------------------------------------------------
 do
-  local icons = lib.tinted_icon("__base__/graphics/icons/linked-chest-icon.png", RS_TINT)
+  local icons = lib.skin_icons("linked-chest", lib.material.dark, RS_TINT)
   local e = lib.derive("linked-container", "linked-chest", "imf-storage-interface", icons)
   e.hidden = nil
   e.hidden_in_factoriopedia = nil
   e.gui_mode = "none"
   e.inventory_size = shared.rs.max_slots
   e.inventory_type = "with_bar"
-  lib.tint_graphics(e.picture, RS_TINT)
+  lib.reskin(e.picture, "linked-chest", lib.material.dark, RS_TINT, true)
   new[#new + 1] = e
   placeable("imf-storage-interface", "b", icons)
   recipe("imf-storage-interface", nil, 3, {i("iron-chest", 1), i("imf-quartz-enriched-iron", 4), i("imf-basic-processor", 1)})
@@ -128,9 +128,17 @@ local chest = data.raw.container["steel-chest"]
 local previous
 for index, drive in ipairs(shared.rs.drives) do
   local name = "imf-storage-drive-" .. drive.id
-  local icons = lib.tinted_icon("__base__/graphics/icons/steel-chest.png", drive.tint)
-  local picture = table.deepcopy(chest.picture)
-  lib.tint_graphics(picture, drive.tint)
+  -- Original art: a cabinet of disk bays whose status lights show the tier.
+  local icons = {{icon = lib.icon("storage-drive-" .. drive.id), icon_size = 64}}
+  local picture =
+  {
+    layers =
+    {
+      {filename = lib.custom("storage-drive-shadow"), width = 128, height = 96, scale = 0.5, shift = {0.375, -0.31}, draw_as_shadow = true},
+      {filename = lib.custom("storage-drive"), width = 80, height = 96, scale = 0.5, shift = {0, -0.31}},
+      {filename = lib.custom("storage-drive-mask"), width = 80, height = 96, scale = 0.5, shift = {0, -0.31}, tint = drive.tint, draw_as_glow = true}
+    }
+  }
   new[#new + 1] =
   {
     type = "simple-entity-with-owner",

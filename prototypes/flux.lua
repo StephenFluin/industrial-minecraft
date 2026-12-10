@@ -44,28 +44,21 @@ recipe("imf-flux-core", nil, 4, {i("imf-flux-dust", 4), i("imf-obsidian", 1), i(
 
 local substation = data.raw["electric-pole"].substation
 
--- One frame of the substation's rotated sprite sheet.
-local function tower_picture(tint)
-  local layers = {}
-  for _, layer in ipairs(substation.pictures.layers) do
-    layers[#layers + 1] =
+-- Original art: a black monolith with a glowing plate.
+local function block_picture(name, tint)
+  return
+  {
+    layers =
     {
-      filename = layer.filename,
-      width = layer.width,
-      height = layer.height,
-      x = 0,
-      y = 0,
-      shift = layer.shift,
-      scale = layer.scale,
-      draw_as_shadow = layer.draw_as_shadow,
-      tint = (not layer.draw_as_shadow) and tint or nil
+      {filename = lib.custom("flux-block-shadow"), width = 224, height = 176, scale = 0.5, shift = {0.5, -0.44}, draw_as_shadow = true},
+      {filename = lib.custom(name), width = 160, height = 176, scale = 0.5, shift = {0, -0.44}},
+      {filename = lib.custom(name .. "-mask"), width = 160, height = 176, scale = 0.5, shift = {0, -0.44}, tint = tint, draw_as_glow = true}
     }
-  end
-  return {layers = layers}
+  }
 end
 
 local function flux_device(name, order, tint, source, ingredients)
-  local icons = lib.tinted_icon("__base__/graphics/icons/substation.png", tint)
+  local icons = {{icon = lib.icon(name:sub(5)), icon_size = 64}}
   new[#new + 1] =
   {
     type = "electric-energy-interface",
@@ -83,7 +76,7 @@ local function flux_device(name, order, tint, source, ingredients)
     energy_usage = "0W",
     energy_production = "0W",
     energy_source = source,
-    picture = tower_picture(tint),
+    picture = block_picture(name:sub(5), tint),
     impact_category = "metal"
   }
   new[#new + 1] =
@@ -103,18 +96,17 @@ end
 local flow = shared.flux.transfer_mw .. "MW"
 local buffer = math.floor(shared.flux.transfer_mw * 1e6 / 6) .. "J"
 
-flux_device("imf-flux-plug", "a", {r = 1.0, g = 0.5, b = 0.5},
+flux_device("imf-flux-plug", "a", {r = 1.0, g = 0.43, b = 0.43},
   {type = "electric", usage_priority = "tertiary", buffer_capacity = buffer, input_flow_limit = flow, output_flow_limit = "0W"},
   {i("imf-flux-core", 2), i("imf-dielectric-casing", 1), i("battery", 4)})
-flux_device("imf-flux-point", "b", {r = 0.5, g = 1.0, b = 0.6},
+flux_device("imf-flux-point", "b", {r = 0.43, g = 1.0, b = 0.55},
   {type = "electric", usage_priority = "tertiary", buffer_capacity = buffer, input_flow_limit = "0W", output_flow_limit = flow},
   {i("imf-flux-core", 2), i("imf-dielectric-casing", 1), i("battery", 4)})
 
 do
   local accumulator = data.raw.accumulator.accumulator
-  local icons = lib.tinted_icon("__base__/graphics/icons/accumulator.png", FLUX)
-  local picture = table.deepcopy(accumulator.chargable_graphics.picture)
-  lib.tint_graphics(picture, FLUX)
+  local icons = {{icon = lib.icon("flux-storage"), icon_size = 64}}
+  local picture = block_picture("flux-storage", FLUX)
   new[#new + 1] =
   {
     type = "simple-entity-with-owner",

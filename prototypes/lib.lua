@@ -40,6 +40,131 @@ function lib.icon(name)
   return "__industrial-minecraft__/graphics/icons/" .. name .. ".png"
 end
 
+---------------------------------------------------------------------------
+-- Reworked sprites. tools/reskin.py turns a base sprite sheet into a neutral
+-- grey body plus a "-mask" sheet holding the painted parts. Here the body is
+-- tinted with a material colour and the mask with an accent (tier) colour.
+---------------------------------------------------------------------------
+local manifest = require("graphics.manifest")
+local OUT = "__industrial-minecraft__/graphics/entity/"
+
+-- Body materials.
+lib.material =
+{
+  iron = {r = 0.80, g = 0.82, b = 0.86},
+  dark = {r = 0.38, g = 0.40, b = 0.48},
+  mek = {r = 0.94, g = 0.96, b = 1.0},
+  wood = {r = 0.80, g = 0.56, b = 0.34},
+  basalt = {r = 0.46, g = 0.38, b = 0.36},
+  hazard = {r = 1.0, g = 0.80, b = 0.20},
+  cells = {r = 0.22, g = 0.36, b = 0.72}
+}
+
+local function reskin_sprite(sprite, set_name, set, body_tint, mask_tint, glow)
+  if sprite.draw_as_shadow or sprite.draw_as_light or sprite.draw_as_glow then return nil end
+  local function relative(path)
+    if type(path) ~= "string" or path:sub(1, #set.src) ~= set.src then return nil end
+    local rel = path:sub(#set.src + 1)
+    return set.files[rel] and rel or nil
+  end
+  local has_mask = true
+  if sprite.filename then
+    local rel = relative(sprite.filename)
+    if not rel then return nil end
+    has_mask = set.files[rel].mask
+    sprite.filename = OUT .. set_name .. "/" .. rel
+  elseif sprite.filenames then
+    local swapped = {}
+    for index, path in ipairs(sprite.filenames) do
+      local rel = relative(path)
+      if not rel then return nil end
+      has_mask = has_mask and set.files[rel].mask
+      swapped[index] = OUT .. set_name .. "/" .. rel
+    end
+    sprite.filenames = swapped
+  else
+    return nil
+  end
+  sprite.tint = body_tint
+  sprite.imf_body = true
+  if not (has_mask and mask_tint) then return nil end
+  local mask = table.deepcopy(sprite)
+  if mask.filename then
+    mask.filename = mask.filename:gsub("%.png$", "-mask.png")
+  else
+    for index, path in ipairs(mask.filenames) do mask.filenames[index] = path:gsub("%.png$", "-mask.png") end
+  end
+  mask.imf_body = nil
+  mask.imf_mask = true
+  mask.tint = mask_tint
+  mask.draw_as_glow = glow or nil
+  return mask
+end
+
+-- Swap every sprite of the given set inside a graphics table for its reworked
+-- body, and add the tinted mask as an extra layer right above it.
+function lib.reskin(t, set_name, body_tint, mask_tint, glow)
+  local set = manifest[set_name]
+  local function walk(node)
+    if type(node) ~= "table" then return end
+    if node.layers then
+      local layers = {}
+      for _, layer in ipairs(node.layers) do
+        layers[#layers + 1] = layer
+        if layer.filename or layer.filenames then
+          local mask = reskin_sprite(layer, set_name, set, body_tint, mask_tint, glow)
+          if mask then layers[#layers + 1] = mask end
+        else
+          walk(layer)
+        end
+      end
+      node.layers = layers
+      return
+    end
+    if node.filename or node.filenames then
+      local mask = reskin_sprite(node, set_name, set, body_tint, mask_tint, glow)
+      if mask then
+        local body = {}
+        for k, v in pairs(node) do
+          body[k] = v
+          node[k] = nil
+        end
+        node.layers = {body, mask}
+      end
+      return
+    end
+    for _, child in pairs(node) do walk(child) end
+  end
+  walk(t)
+end
+
+-- Recolour graphics that were already reskinned (used for tiers derived from a starter machine).
+function lib.restyle(t, body_tint, mask_tint, glow)
+  if type(t) ~= "table" then return end
+  if t.imf_body and body_tint then t.tint = body_tint end
+  if t.imf_mask then
+    t.tint = mask_tint
+    t.draw_as_glow = glow or nil
+  end
+  for _, child in pairs(t) do
+    if type(child) == "table" then lib.restyle(child, body_tint, mask_tint, glow) end
+  end
+end
+
+-- Item icon matching a reskinned machine.
+function lib.skin_icons(set_name, body_tint, mask_tint)
+  local path = "__industrial-minecraft__/graphics/icons/base/" .. set_name
+  return
+  {
+    {icon = path .. ".png", icon_size = 64, tint = body_tint},
+    {icon = path .. "-mask.png", icon_size = 64, tint = mask_tint}
+  }
+end
+
+function lib.custom(name)
+  return "__industrial-minecraft__/graphics/entity/custom/" .. name .. ".png"
+end
+
 -- Deep copy a base entity and give it a new identity.
 function lib.derive(type_name, base_name, new_name, icons)
   local e = table.deepcopy(data.raw[type_name][base_name])
