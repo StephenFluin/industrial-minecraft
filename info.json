@@ -1,0 +1,9 @@
+{
+  "name": "industrial-minecraft",
+  "version": "0.1.0",
+  "title": "Industrial Minecraft for Factorio",
+  "author": "Stephen Fluin",
+  "factorio_version": "2.1",
+  "dependencies": ["base >= 2.1.0", "? space-age", "? quality"],
+  "description": "An early-game overhaul in the spirit of IndustrialCraft 2 and Mekanism. No burner mining drills: dig by hand, build a furnace, then wire up a burner generator, macerators for ore doubling, solar panels and BatBoxes, wind turbines, lava-fed geothermal generators, and a quarry that mines a whole area."
+}

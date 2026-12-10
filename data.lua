@@ -1,0 +1,6 @@
+require("prototypes.categories")
+require("prototypes.items")
+require("prototypes.lava")
+require("prototypes.entities")
+require("prototypes.recipes")
+require("prototypes.technologies")
