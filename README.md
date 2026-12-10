@@ -23,8 +23,9 @@ The burner mining drill is gone. The vanilla electric mining drill, steam power 
 
 ## Mid and late game tiers
 
-**Mekanism-style factories.** Macerators and electric furnaces upgrade in place through four tiers. Each is crafted from
-the tier below plus an alloy.
+**Mekanism-style factories.** Macerators and electric furnaces upgrade in place through four tiers, coloured like
+Mekanism's. Each is crafted from the tier below plus an alloy and two control circuits of its tier. Alloys and control
+circuits are made in the **Metallurgic infuser**.
 
 | Tier | Speed | Module slots | Alloy | Science |
 | --- | --- | --- | --- | --- |
@@ -42,8 +43,18 @@ the tier below plus an alloy.
 | 4× | inject (sulfuric acid) → wash → macerate → smelt | blue |
 | 5× | dissolve (acid) → crystallize → inject → wash → macerate → smelt | purple |
 
-**Powah-style power.** The Energizing orb draws 1 MW to make crystals; each crystal contains the one before it. Every
-tier of machine is crafted from the tier below plus four crystals.
+**Powah-style power.** The **Energizing orb** makes crystals, and each crystal contains the one before it. The orb takes
+nothing from the grid: **energizing rods** within 4 tiles draw power and beam it in, and the orb uses its six strongest.
+Crystals cost 4, 20, 60, 200 and 800 MJ, so six starter rods (1.5 MW) make energized steel in under three seconds but
+need nine minutes for a Nitro crystal.
+
+| Rod | Starter | Hardened | Blazing | Niotic | Spirited | Nitro |
+| --- | --- | --- | --- | --- | --- | --- |
+| Power | 250 kW | 500 kW | 1 MW | 2 MW | 4 MW | 8 MW |
+
+Two crystals and a basic capacitor make a tier capacitor. Every tier of machine is crafted from the tier below, two
+capacitors and a component: dielectric rods for cells, photoelectric panes for solar, a dielectric casing for
+furnators and thermoelectric plates for magmators.
 
 | Tier | Crystal | Energy cell | Solar panel | Furnator | Magmator |
 | --- | --- | --- | --- | --- | --- |
@@ -60,7 +71,8 @@ the vanilla reactor's neighbour bonus.
 
 ## Design notes
 
-- **Productivity** applies only to the final dust → plate smelt, so it cannot compound across a six-machine chain.
+- **Productivity compounds.** Every ore stage allows productivity, and every ore machine above the starter macerator
+  takes modules, so a fully moduled 5× chain yields far more than five plates per ore.
 - **The top tiers are a power fantasy on purpose.** A Nitro solar panel makes almost seven times a vanilla panel in the
   same footprint; the cost is the nested crystal chain and the megawatts the orb burns making them.
 

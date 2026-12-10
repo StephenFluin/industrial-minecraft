@@ -2,6 +2,7 @@
 --   * swaps the freeplay starting kit (no burner mining drill)
 --   * draws the quarry frame and its working "arm"
 --   * drives wind turbine output from a slowly drifting wind speed
+--   * beams power from energizing rods into energizing orbs
 
 local QUARRY = "imf-quarry"
 local TURBINE = "imf-wind-turbine"
@@ -9,12 +10,33 @@ local TURBINE_MAX_WATTS = 40000
 local WIND_INTERVAL = 300
 local ARM_INTERVAL = 20
 
+local ORB = "imf-energizing-orb"
+local ORB_INTERVAL = 10
+local ORB_RANGE = 4.5 -- rods within this many tiles (square) of the orb feed it
+local ORB_MAX_RODS = 6
+local ROD_TIERS =
+{
+  {id = "starter", kw = 250, color = {r = 0.7, g = 0.72, b = 0.78}},
+  {id = "hardened", kw = 500, color = {r = 0.88, g = 0.92, b = 1.0}},
+  {id = "blazing", kw = 1000, color = {r = 1.0, g = 0.65, b = 0.15}},
+  {id = "niotic", kw = 2000, color = {r = 0.3, g = 0.8, b = 1.0}},
+  {id = "spirited", kw = 4000, color = {r = 0.4, g = 0.9, b = 0.4}},
+  {id = "nitro", kw = 8000, color = {r = 1.0, g = 0.25, b = 0.3}}
+}
+local ROD_NAMES, ROD_INFO = {}, {}
+for _, tier in ipairs(ROD_TIERS) do
+  local name = "imf-" .. tier.id .. "-energizing-rod"
+  ROD_NAMES[#ROD_NAMES + 1] = name
+  ROD_INFO[name] = tier
+end
+
 local FRAME_COLOR = {r = 1, g = 0.8, b = 0.1, a = 0.7}
 local ARM_COLOR = {r = 1, g = 0.85, b = 0.2, a = 0.8}
 
 local function setup_storage()
   storage.quarries = storage.quarries or {}
   storage.turbines = storage.turbines or {}
+  storage.orbs = storage.orbs or {}
   storage.wind = storage.wind or 0.6
   storage.wind_target = storage.wind_target or 0.6
 end
@@ -117,6 +139,85 @@ local function update_wind()
 end
 
 ---------------------------------------------------------------------------
+-- Energizing orb
+---------------------------------------------------------------------------
+
+-- Find the (up to six, strongest first) rods around an orb.
+local function scan_orb(orb)
+  local entity = orb.entity
+  local pos = entity.position
+  local rods = entity.surface.find_entities_filtered{
+    name = ROD_NAMES,
+    force = entity.force,
+    area = {{pos.x - ORB_RANGE, pos.y - ORB_RANGE}, {pos.x + ORB_RANGE, pos.y + ORB_RANGE}}
+  }
+  table.sort(rods, function(a, b)
+    local ka, kb = ROD_INFO[a.name].kw, ROD_INFO[b.name].kw
+    if ka ~= kb then return ka > kb end
+    return a.unit_number < b.unit_number
+  end)
+  local kw = 0
+  orb.rods = {}
+  for index = 1, math.min(#rods, ORB_MAX_RODS) do
+    orb.rods[index] = rods[index]
+    kw = kw + ROD_INFO[rods[index].name].kw
+  end
+  if #orb.rods == 0 then
+    entity.custom_status = {diode = defines.entity_status_diode.red, label = {"imf.orb-no-rods"}}
+  else
+    entity.custom_status = {
+      diode = defines.entity_status_diode.green,
+      label = {"imf.orb-status", #orb.rods, ORB_MAX_RODS, string.format("%.2f", kw / 1000)}
+    }
+  end
+end
+
+local function register_orb(entity)
+  local orb = {entity = entity, rods = {}, next_scan = 0}
+  storage.orbs[entity.unit_number] = orb
+  scan_orb(orb)
+end
+
+local function update_orbs(event)
+  for unit_number, orb in pairs(storage.orbs) do
+    local entity = orb.entity
+    if not entity.valid then
+      storage.orbs[unit_number] = nil
+    else
+      if event.tick >= orb.next_scan then
+        scan_orb(orb)
+        orb.next_scan = event.tick + 60
+      end
+      local room = entity.electric_buffer_size - entity.energy
+      local added = 0
+      for _, rod in pairs(orb.rods) do
+        if room <= 1 then break end
+        if rod.valid then
+          local take = math.min(rod.energy, room)
+          if take > 0 then
+            rod.energy = rod.energy - take
+            room = room - take
+            added = added + take
+            -- Only draw a beam for a meaningful pulse, not a trickle top-up.
+            if take > rod.electric_buffer_size * 0.25 then
+              rendering.draw_line{
+                color = ROD_INFO[rod.name].color,
+                width = 3,
+                from = {entity = rod, offset = {0, -1.3}},
+                to = {entity = entity, offset = {0, -0.6}},
+                surface = entity.surface,
+                time_to_live = ORB_INTERVAL + 1
+              }
+            end
+          end
+        end
+      end
+      if added > 0 then entity.energy = entity.energy + added end
+    end
+  end
+end
+
+---------------------------------------------------------------------------
 -- Events
 ---------------------------------------------------------------------------
 
@@ -128,6 +229,11 @@ local function on_built(event)
   elseif entity.name == TURBINE then
     storage.turbines[entity.unit_number] = entity
     apply_wind(entity)
+  elseif entity.name == ORB then
+    register_orb(entity)
+  elseif ROD_INFO[entity.name] then
+    -- Let nearby orbs notice the new rod straight away.
+    for _, orb in pairs(storage.orbs) do orb.next_scan = 0 end
   end
 end
 
@@ -137,14 +243,16 @@ local function rescan()
   end
   storage.quarries = {}
   storage.turbines = {}
+  storage.orbs = {}
   for _, surface in pairs(game.surfaces) do
-    for _, entity in pairs(surface.find_entities_filtered{name = {QUARRY, TURBINE}}) do
+    for _, entity in pairs(surface.find_entities_filtered{name = {QUARRY, TURBINE, ORB}}) do
       on_built({entity = entity})
     end
   end
 end
 
-local filters = {{filter = "name", name = QUARRY}, {filter = "name", name = TURBINE}}
+local filters = {{filter = "name", name = QUARRY}, {filter = "name", name = TURBINE}, {filter = "name", name = ORB}}
+for _, name in ipairs(ROD_NAMES) do filters[#filters + 1] = {filter = "name", name = name} end
 script.on_event(defines.events.on_built_entity, on_built, filters)
 script.on_event(defines.events.on_robot_built_entity, on_built, filters)
 script.on_event(defines.events.on_space_platform_built_entity, on_built, filters)
@@ -154,6 +262,7 @@ script.on_event(defines.events.on_entity_cloned, on_built, filters)
 
 script.on_nth_tick(ARM_INTERVAL, update_quarry_arms)
 script.on_nth_tick(WIND_INTERVAL, update_wind)
+script.on_nth_tick(ORB_INTERVAL, update_orbs)
 
 script.on_event(defines.events.on_runtime_mod_setting_changed, function(event)
   if event.setting == "imf-quarry-effects" then refresh_quarry_frames() end

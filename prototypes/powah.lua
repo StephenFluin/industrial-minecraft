@@ -8,6 +8,8 @@ local new =
 {
   {type = "recipe-category", name = "imf-energizing"},
   {type = "item-subgroup", name = "imf-powah-crystals", group = "intermediate-products", order = "b-imf-b"},
+  {type = "item-subgroup", name = "imf-powah-components", group = "intermediate-products", order = "b-imf-c"},
+  {type = "item-subgroup", name = "imf-powah-rods", group = "production", order = "b-imf-a"},
   {type = "item-subgroup", name = "imf-powah-cells", group = "production", order = "b-imf-b"},
   {type = "item-subgroup", name = "imf-powah-solar", group = "production", order = "b-imf-c"},
   {type = "item-subgroup", name = "imf-powah-furnators", group = "production", order = "b-imf-d"},
@@ -42,6 +44,36 @@ local function machine_item(name, subgroup, order, icons, stack)
   }
 end
 
+-- Recipes in the orb are defined by the energy they need; the orb's own
+-- maximum intake turns that into a crafting time.
+local ORB_MW = 40
+
+---------------------------------------------------------------------------
+-- Components
+---------------------------------------------------------------------------
+local function component(name, order, ingredients, amount)
+  new[#new + 1] =
+  {
+    type = "item",
+    name = name,
+    icon = lib.icon(name:sub(5)),
+    icon_size = 64,
+    subgroup = "imf-powah-components",
+    order = order,
+    stack_size = 100
+  }
+  local r = recipe(name, nil, 1, ingredients)
+  r.results = {i(name, amount or 1)}
+  new[#new + 1] = r
+end
+
+component("imf-dielectric-paste", "a", {i("imf-coal-dust", 2), i("imf-sand", 1)}, 2)
+component("imf-dielectric-rod", "b", {i("imf-dielectric-paste", 2), i("iron-plate", 1)})
+component("imf-dielectric-casing", "c", {i("imf-machine-casing", 1), i("imf-dielectric-paste", 2)})
+component("imf-basic-capacitor", "d", {i("imf-dielectric-paste", 1), i("copper-cable", 2), i("iron-plate", 1)})
+component("imf-photoelectric-pane", "e", {i("imf-glass", 2), i("imf-dielectric-paste", 1), i("imf-copper-dust", 1)})
+component("imf-thermoelectric-plate", "f", {i("copper-plate", 2), i("imf-dielectric-paste", 1), i("imf-glass", 1)})
+
 ---------------------------------------------------------------------------
 -- Energizing orb
 ---------------------------------------------------------------------------
@@ -51,14 +83,26 @@ do
   local e = lib.derive("assembling-machine", "centrifuge", "imf-energizing-orb", icons)
   e.crafting_categories = {"imf-energizing"}
   e.crafting_speed = 1
-  e.energy_usage = "1MW"
+  -- The orb never draws from the grid. Energizing rods beam energy into its
+  -- buffer (see control.lua), and it crafts as fast as that energy arrives.
+  e.energy_usage = ORB_MW .. "MW"
   e.module_slots = 0
-  e.energy_source = {type = "electric", usage_priority = "secondary-input", drain = "10kW"}
+  e.allowed_effects = {}
+  e.energy_source =
+  {
+    type = "electric",
+    usage_priority = "secondary-input",
+    input_flow_limit = "0W",
+    buffer_capacity = "7MJ",
+    drain = "0W",
+    render_no_power_icon = false,
+    render_no_network_icon = false
+  }
   lib.tint_graphics(e.graphics_set, tint)
   new[#new + 1] = e
   new[#new + 1] = machine_item("imf-energizing-orb", "imf-powah-cells", "a[orb]", icons, 10)
   new[#new + 1] = recipe("imf-energizing-orb", nil, 5,
-    {i("imf-machine-casing", 4), i("imf-glass", 10), i("steel-plate", 10), i("electronic-circuit", 10), i("imf-batbox", 2)})
+    {i("imf-dielectric-casing", 4), i("imf-glass", 10), i("steel-plate", 10), i("imf-basic-capacitor", 4)})
 end
 
 ---------------------------------------------------------------------------
@@ -67,32 +111,32 @@ end
 local tiers =
 {
   {
-    id = "hardened", crystal = "imf-energized-steel", tint = {r = 0.88, g = 0.92, b = 1.0},
-    crystal_recipe = {time = 4, ingredients = {i("steel-plate", 1)}},
+    id = "hardened", rod_kw = 500, crystal = "imf-energized-steel", tint = {r = 0.88, g = 0.92, b = 1.0},
+    crystal_recipe = {energy_mj = 4, ingredients = {i("steel-plate", 1)}},
     cell = {"5MJ", "300kW"}, solar = "40kW",
     furnator = {"800kW", 0.8, 18}, magmator = {lava = 20, effectivity = 1.25}
   },
   {
-    id = "blazing", crystal = "imf-blazing-crystal", tint = {r = 1.0, g = 0.72, b = 0.25},
-    crystal_recipe = {time = 8, ingredients = {i("imf-obsidian", 1), i("imf-coal-dust", 2)}},
+    id = "blazing", rod_kw = 1000, crystal = "imf-blazing-crystal", tint = {r = 1.0, g = 0.72, b = 0.25},
+    crystal_recipe = {energy_mj = 20, ingredients = {i("imf-obsidian", 1), i("imf-coal-dust", 2)}},
     cell = {"15MJ", "750kW"}, solar = "80kW",
     furnator = {"1.5MW", 0.85, 30}, magmator = {lava = 30, effectivity = 1.5}
   },
   {
-    id = "niotic", crystal = "imf-niotic-crystal", tint = {r = 0.35, g = 0.85, b = 1.0},
-    crystal_recipe = {time = 12, ingredients = {i("imf-blazing-crystal", 1), i("plastic-bar", 2)}},
+    id = "niotic", rod_kw = 2000, crystal = "imf-niotic-crystal", tint = {r = 0.35, g = 0.85, b = 1.0},
+    crystal_recipe = {energy_mj = 60, ingredients = {i("imf-blazing-crystal", 1), i("plastic-bar", 2)}},
     cell = {"40MJ", "1.5MW"}, solar = "150kW",
     furnator = {"3MW", 0.9, 50}, magmator = {lava = 40, effectivity = 2}
   },
   {
-    id = "spirited", crystal = "imf-spirited-crystal", tint = {r = 0.45, g = 0.95, b = 0.45},
-    crystal_recipe = {time = 20, ingredients = {i("imf-niotic-crystal", 1), i("battery", 2)}},
+    id = "spirited", rod_kw = 4000, crystal = "imf-spirited-crystal", tint = {r = 0.45, g = 0.95, b = 0.45},
+    crystal_recipe = {energy_mj = 200, ingredients = {i("imf-niotic-crystal", 1), i("battery", 2)}},
     cell = {"100MJ", "3MW"}, solar = "250kW",
     furnator = {"5MW", 0.95, 70}, magmator = {lava = 50, effectivity = 2.5}
   },
   {
-    id = "nitro", crystal = "imf-nitro-crystal", tint = {r = 1.0, g = 0.32, b = 0.38},
-    crystal_recipe = {time = 40, ingredients = {i("imf-spirited-crystal", 1), i("processing-unit", 1)}},
+    id = "nitro", rod_kw = 8000, crystal = "imf-nitro-crystal", tint = {r = 1.0, g = 0.32, b = 0.38},
+    crystal_recipe = {energy_mj = 800, ingredients = {i("imf-spirited-crystal", 1), i("processing-unit", 1)}},
     cell = {"250MJ", "6MW"}, solar = "400kW",
     furnator = {"8MW", 1.0, 100}, magmator = {lava = 60, effectivity = 3}
   }
@@ -103,13 +147,13 @@ local LAVA_KJ = 40
 local kinds =
 {
   {id = "energy-cell", type = "accumulator", start = "imf-batbox", icon = "accumulator", subgroup = "imf-powah-cells",
-    extra = {i("copper-cable", 10)}},
+    extra = {i("imf-dielectric-rod", 2)}},
   {id = "solar-panel", type = "solar-panel", start = "imf-solar-panel", icon = "solar-panel", subgroup = "imf-powah-solar",
-    extra = {i("imf-glass", 2)}},
+    extra = {i("imf-photoelectric-pane", 2)}},
   {id = "furnator", type = "burner-generator", start = "imf-generator", icon = "steam-engine", subgroup = "imf-powah-furnators",
-    extra = {i("imf-machine-casing", 1)}},
+    extra = {i("imf-dielectric-casing", 1)}},
   {id = "magmator", type = "generator", start = "imf-geothermal-generator", icon = "steam-engine", subgroup = "imf-powah-magmators",
-    extra = {i("pipe", 4)}}
+    extra = {i("imf-thermoelectric-plate", 2)}}
 }
 
 local function apply(kind, tier, e)
@@ -154,7 +198,7 @@ for _, kind in ipairs(kinds) do
     e.max_health = (e.max_health or 150) + index * 50
     new[#new + 1] = e
     new[#new + 1] = machine_item(name, kind.subgroup, "t" .. index, icons, 20)
-    local ingredients = {i(previous, 1), i(tier.crystal, 4)}
+    local ingredients = {i(previous, 1), i("imf-" .. tier.id .. "-capacitor", 2)}
     for _, extra in ipairs(kind.extra) do ingredients[#ingredients + 1] = extra end
     new[#new + 1] = recipe(name, nil, 3, ingredients)
     previous = name
@@ -172,7 +216,75 @@ for index, tier in ipairs(tiers) do
     order = "t" .. index,
     stack_size = 100
   }
-  new[#new + 1] = recipe(tier.crystal, "imf-energizing", tier.crystal_recipe.time, tier.crystal_recipe.ingredients)
+  new[#new + 1] = recipe(tier.crystal, "imf-energizing", tier.crystal_recipe.energy_mj / ORB_MW, tier.crystal_recipe.ingredients,
+    {localised_description = {"imf.energizing-cost", tostring(tier.crystal_recipe.energy_mj)}})
+  local capacitor = "imf-" .. tier.id .. "-capacitor"
+  new[#new + 1] =
+  {
+    type = "item",
+    name = capacitor,
+    icon = lib.icon(tier.id .. "-capacitor"),
+    icon_size = 64,
+    subgroup = "imf-powah-components",
+    order = "t" .. index,
+    stack_size = 100
+  }
+  new[#new + 1] = recipe(capacitor, nil, 2, {i(tier.crystal, 2), i("imf-basic-capacitor", 1)})
+end
+
+---------------------------------------------------------------------------
+-- Energizing rods: draw power from the grid and beam it into a nearby orb.
+---------------------------------------------------------------------------
+local function energizing_rod(tier_id, kw, order, ingredients)
+  local name = "imf-" .. tier_id .. "-energizing-rod"
+  local icons = {{icon = lib.icon("energizing-rod-" .. tier_id), icon_size = 64}}
+  new[#new + 1] =
+  {
+    type = "electric-energy-interface",
+    name = name,
+    icons = icons,
+    flags = {"placeable-neutral", "player-creation"},
+    minable = {mining_time = 0.2, result = name},
+    max_health = 100,
+    corpse = "small-remnants",
+    collision_box = {{-0.3, -0.3}, {0.3, 0.3}},
+    selection_box = {{-0.5, -0.5}, {0.5, 0.5}},
+    fast_replaceable_group = "imf-energizing-rod",
+    gui_mode = "none",
+    allow_copy_paste = false,
+    energy_usage = "0W",
+    energy_production = "0W",
+    energy_source =
+    {
+      type = "electric",
+      usage_priority = "secondary-input",
+      -- One transfer interval (10 ticks) of charge, so a rod can never
+      -- deliver more than its rated power.
+      buffer_capacity = math.floor(kw * 1000 / 6) .. "J",
+      input_flow_limit = kw .. "kW",
+      render_no_power_icon = true
+    },
+    picture =
+    {
+      filename = "__industrial-minecraft__/graphics/entity/energizing-rod-" .. tier_id .. ".png",
+      width = 64,
+      height = 128,
+      scale = 0.5,
+      shift = {0, -0.6}
+    },
+    impact_category = "metal"
+  }
+  new[#new + 1] = machine_item(name, "imf-powah-rods", order, icons, 50)
+  new[#new + 1] = recipe(name, nil, 2, ingredients)
+end
+
+energizing_rod("starter", 250, "t0", {i("imf-dielectric-rod", 2), i("imf-basic-capacitor", 1), i("imf-glass", 1)})
+do
+  local previous = "imf-starter-energizing-rod"
+  for index, tier in ipairs(tiers) do
+    energizing_rod(tier.id, tier.rod_kw, "t" .. index, {i(previous, 1), i("imf-" .. tier.id .. "-capacitor", 2)})
+    previous = "imf-" .. tier.id .. "-energizing-rod"
+  end
 end
 
 ---------------------------------------------------------------------------
@@ -230,6 +342,15 @@ for _, kind in ipairs(kinds) do
   end
 end
 
+do
+  local previous = "imf-starter-energizing-rod"
+  for _, tier in ipairs(tiers) do
+    local name = "imf-" .. tier.id .. "-energizing-rod"
+    data.raw["electric-energy-interface"][previous].next_upgrade = name
+    previous = name
+  end
+end
+
 ---------------------------------------------------------------------------
 -- Technologies
 ---------------------------------------------------------------------------
@@ -237,6 +358,8 @@ local function tier_unlocks(tier, ...)
   local effects = {}
   for _, name in ipairs({...}) do effects[#effects + 1] = {type = "unlock-recipe", recipe = name} end
   effects[#effects + 1] = {type = "unlock-recipe", recipe = tier.crystal}
+  effects[#effects + 1] = {type = "unlock-recipe", recipe = "imf-" .. tier.id .. "-capacitor"}
+  effects[#effects + 1] = {type = "unlock-recipe", recipe = "imf-" .. tier.id .. "-energizing-rod"}
   for _, kind in ipairs(kinds) do
     effects[#effects + 1] = {type = "unlock-recipe", recipe = "imf-" .. tier.id .. "-" .. kind.id}
   end
@@ -256,7 +379,8 @@ data:extend({
     type = "technology",
     name = "imf-powah-hardened",
     icons = tech_icon(tiers[1].tint),
-    effects = tier_unlocks(tiers[1], "imf-energizing-orb"),
+    effects = tier_unlocks(tiers[1], "imf-energizing-orb", "imf-starter-energizing-rod", "imf-dielectric-paste", "imf-dielectric-rod",
+      "imf-dielectric-casing", "imf-basic-capacitor", "imf-photoelectric-pane", "imf-thermoelectric-plate"),
     prerequisites = {"imf-solar-power", "imf-geothermal-power", "steel-processing", "logistic-science-pack"},
     unit = {count = 100, ingredients = rg, time = 15}
   },

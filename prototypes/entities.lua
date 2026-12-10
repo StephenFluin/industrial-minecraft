@@ -119,7 +119,8 @@ do
   e.crafting_categories = {"imf-washing"}
   e.crafting_speed = 1
   e.energy_usage = "150kW"
-  e.module_slots = 1
+  e.module_slots = 2
+  e.allowed_effects = {"consumption", "speed", "productivity", "pollution", "quality"}
   e.energy_source = {type = "electric", usage_priority = "secondary-input", emissions_per_minute = {pollution = 3}}
   lib.tint_graphics(e.graphics_set, T.washer)
   new[#new + 1] = e

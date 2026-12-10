@@ -1,4 +1,17 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.3.0
+Date: 2026-12-10
+  Features:
+    - Energizing rods in six tiers. The energizing orb no longer uses grid power; rods within 4 tiles beam energy into it.
+    - Metallurgic infuser for alloys, plus Basic, Advanced, Elite and Ultimate control circuits used by the factory tiers.
+    - Powah components: dielectric paste, rod and casing, capacitors for every tier, photoelectric pane and thermoelectric plate.
+  Changes:
+    - Factory tiers and alloys use Mekanism's own tier colours.
+    - Crystals now cost 4, 20, 60, 200 and 800 MJ, so higher tiers want stronger rods.
+  Balancing:
+    - Productivity is allowed on every ore processing stage again and compounds along the chain.
+    - Crushing factories, the ore washer and the chemical ore machines accept productivity modules.
+---------------------------------------------------------------------------------------------------
 Version: 0.2.0
 Date: 2026-12-10
   Features:

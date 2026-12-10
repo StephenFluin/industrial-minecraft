@@ -86,22 +86,21 @@ def clump_icon(name, color, seed):
     return save_icon(drop_shadow(img), name)
 
 
-def glass_icon():
+def glass_icon(name="glass", fill=(170, 220, 240, 150), edge=(225, 245, 255, 255)):
     img = canvas(64)
     d = ImageDraw.Draw(img)
     pane = [(12, 20), (44, 10), (54, 44), (22, 54)]
-    d.polygon([(x * SS, y * SS) for x, y in pane], fill=(170, 220, 240, 150))
-    d.line([(x * SS, y * SS) for x, y in pane + pane[:1]], fill=(225, 245, 255, 255), width=3 * SS, joint="curve")
+    d.polygon([(x * SS, y * SS) for x, y in pane], fill=fill)
+    d.line([(x * SS, y * SS) for x, y in pane + pane[:1]], fill=edge, width=3 * SS, joint="curve")
     for off in (0, 9):
         d.line([((20 + off) * SS, (30 + off * 0.2) * SS), ((34 + off) * SS, (18 + off * 0.2) * SS)],
                fill=(255, 255, 255, 220), width=2 * SS)
-    return save_icon(drop_shadow(img), "glass")
+    return save_icon(drop_shadow(img), name)
 
 
-def casing_icon():
+def casing_icon(name="machine-casing", base=(150, 155, 165)):
     img = canvas(64)
     d = ImageDraw.Draw(img)
-    base = (150, 155, 165)
     d.rounded_rectangle([8 * SS, 8 * SS, 56 * SS, 56 * SS], radius=5 * SS, fill=shade(base, 1.0),
                         outline=shade(base, 0.5), width=2 * SS)
     # bevel
@@ -114,7 +113,7 @@ def casing_icon():
     d.line([(20 * SS, 44 * SS), (44 * SS, 20 * SS)], fill=(70, 74, 82, 255), width=2 * SS)
     for x, y in [(13, 13), (51, 13), (13, 51), (51, 51)]:
         d.ellipse([(x - 2) * SS, (y - 2) * SS, (x + 2) * SS, (y + 2) * SS], fill=shade(base, 0.5))
-    return save_icon(drop_shadow(img), "machine-casing")
+    return save_icon(drop_shadow(img), name)
 
 
 def lava_icon():
@@ -235,6 +234,94 @@ def block_icon(name, color):
     d.line(P([(18, 20), (30, 14)]), fill=(200, 170, 255, 220), width=2 * SS)
     d.line(P([(15, 30), (26, 36)]), fill=(150, 120, 210, 200), width=SS)
     return save_icon(drop_shadow(img), name)
+
+
+POWAH = {
+    "starter": (170, 175, 185), "hardened": (215, 225, 240), "blazing": (245, 160, 40),
+    "niotic": (70, 200, 235), "spirited": (95, 215, 95), "nitro": (230, 60, 70),
+}
+MEK = {"basic": (95, 255, 184), "advanced": (255, 128, 106), "elite": (75, 248, 255), "ultimate": (247, 135, 255)}
+
+
+def circuit_icon(name, color):
+    img = canvas(64)
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle([8 * SS, 14 * SS, 56 * SS, 50 * SS], radius=4 * SS, fill=shade(color, 0.55),
+                        outline=shade(color, 0.3), width=2 * SS)
+    for y in (22, 32, 42):
+        d.line([(12 * SS, y * SS), (52 * SS, y * SS)], fill=shade(color, 0.95), width=2 * SS)
+    for x in (18, 46):
+        d.line([(x * SS, 18 * SS), (x * SS, 46 * SS)], fill=shade(color, 0.95), width=2 * SS)
+    d.rectangle([24 * SS, 24 * SS, 40 * SS, 40 * SS], fill=(40, 42, 48, 255), outline=shade(color, 1.1), width=2 * SS)
+    d.ellipse([29 * SS, 29 * SS, 35 * SS, 35 * SS], fill=shade(color, 1.1))
+    for x, y in [(12, 18), (52, 18), (12, 46), (52, 46)]:
+        d.ellipse([(x - 2) * SS, (y - 2) * SS, (x + 2) * SS, (y + 2) * SS], fill=(235, 200, 90, 255))
+    return save_icon(drop_shadow(img), name)
+
+
+def capacitor_icon(name, color):
+    img = canvas(64)
+    d = ImageDraw.Draw(img)
+    for x in (25, 39):
+        d.line([(x * SS, 44 * SS), (x * SS, 58 * SS)], fill=(190, 190, 195, 255), width=3 * SS)
+    d.rounded_rectangle([16 * SS, 10 * SS, 48 * SS, 46 * SS], radius=7 * SS, fill=shade(color, 0.8),
+                        outline=shade(color, 0.4), width=2 * SS)
+    d.rounded_rectangle([19 * SS, 12 * SS, 27 * SS, 44 * SS], radius=4 * SS, fill=shade(color, 1.25))
+    d.rectangle([17 * SS, 30 * SS, 47 * SS, 36 * SS], fill=(40, 42, 48, 255))
+    d.ellipse([16 * SS, 6 * SS, 48 * SS, 16 * SS], fill=shade(color, 1.1), outline=shade(color, 0.4), width=2 * SS)
+    return save_icon(drop_shadow(img), name)
+
+
+def rod_item_icon(name, color):
+    img = canvas(64)
+    d = ImageDraw.Draw(img)
+    d.line([(16 * SS, 50 * SS), (48 * SS, 14 * SS)], fill=shade(color, 0.4), width=10 * SS)
+    d.line([(16 * SS, 50 * SS), (48 * SS, 14 * SS)], fill=shade(color, 0.9), width=7 * SS)
+    d.line([(15 * SS, 47 * SS), (45 * SS, 13 * SS)], fill=shade(color, 1.4), width=2 * SS)
+    return save_icon(drop_shadow(img), name)
+
+
+def plate_icon(name, color, accent):
+    img = canvas(64)
+    d = ImageDraw.Draw(img)
+
+    def P(pts):
+        return [(x * SS, y * SS) for x, y in pts]
+    top = [(8, 30), (38, 14), (56, 26), (26, 44)]
+    d.polygon(P([(8, 30), (26, 44), (26, 50), (8, 36)]), fill=shade(color, 0.5))
+    d.polygon(P([(26, 44), (56, 26), (56, 32), (26, 50)]), fill=shade(color, 0.7))
+    d.polygon(P(top), fill=shade(color, 1.0), outline=shade(color, 0.4), width=SS)
+    for k in range(1, 4):
+        t = k / 4
+        a = (8 + (38 - 8) * t, 30 + (14 - 30) * t)
+        b = (26 + (56 - 26) * t, 44 + (26 - 44) * t)
+        d.line(P([a, b]), fill=accent + (255,), width=2 * SS)
+    return save_icon(drop_shadow(img), name)
+
+
+def energizing_rod(tier, color):
+    """Entity sprite (64x128, drawn at scale 0.5) and item icon for one rod tier."""
+    w, h = 64, 128
+    img = Image.new("RGBA", (w * SS, h * SS), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    cx = w / 2
+    metal = (120, 125, 135)
+    d.ellipse([(cx - 22) * SS, 98 * SS, (cx + 22) * SS, 122 * SS], fill=(0, 0, 0, 90))
+    d.ellipse([(cx - 18) * SS, 98 * SS, (cx + 18) * SS, 118 * SS], fill=shade(metal, 0.6), outline=shade(metal, 0.35), width=2 * SS)
+    d.rectangle([(cx - 6) * SS, 44 * SS, (cx + 6) * SS, 108 * SS], fill=shade(metal, 0.9), outline=shade(metal, 0.4), width=SS)
+    d.rectangle([(cx - 4) * SS, 46 * SS, (cx - 1) * SS, 106 * SS], fill=shade(metal, 1.4))
+    for y in (60, 78, 94):
+        d.rectangle([(cx - 9) * SS, y * SS, (cx + 9) * SS, (y + 5) * SS], fill=shade(color, 0.7), outline=shade(color, 0.35), width=SS)
+    gem = [(cx, 6), (cx + 15, 28), (cx, 50), (cx - 15, 28)]
+    d.polygon([(x * SS, y * SS) for x, y in gem], fill=shade(color, 1.0), outline=shade(color, 0.45), width=2 * SS)
+    d.polygon([(cx * SS, 6 * SS), (cx * SS, 50 * SS), ((cx - 15) * SS, 28 * SS)], fill=shade(color, 1.3))
+    d.line([((cx - 6) * SS, 24 * SS), ((cx - 1) * SS, 16 * SS)], fill=(255, 255, 255, 230), width=2 * SS)
+    img = add_glow(img, color).resize((w, h), Image.LANCZOS)
+    img.save(ENTITY / f"energizing-rod-{tier}.png")
+    icon = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+    small = img.resize((32, 64), Image.LANCZOS)
+    icon.paste(small, (16, 0), small)
+    icon.save(ICONS / f"energizing-rod-{tier}.png")
 
 
 def save_icon(img, name):
@@ -370,9 +457,19 @@ def main():
     droplet_icon("iron-slurry", [(50, 70, 95), (90, 120, 150), (140, 170, 200), (200, 220, 235)])
     droplet_icon("copper-slurry", [(95, 40, 20), (160, 80, 45), (215, 125, 80), (245, 190, 150)])
     block_icon("obsidian", (70, 45, 110))
-    ingot_icon("infused-alloy", (215, 70, 60))
-    ingot_icon("reinforced-alloy", (90, 205, 225))
-    ingot_icon("atomic-alloy", (170, 95, 230))
+    ingot_icon("infused-alloy", MEK["advanced"])
+    ingot_icon("reinforced-alloy", MEK["elite"])
+    ingot_icon("atomic-alloy", MEK["ultimate"])
+    for tier, color in MEK.items():
+        circuit_icon(f"{tier}-control-circuit", color)
+    for tier, color in POWAH.items():
+        energizing_rod(tier, color)
+        capacitor_icon("basic-capacitor" if tier == "starter" else f"{tier}-capacitor", color)
+    dust_icon("dielectric-paste", (70, 80, 110), 9, grain=3.2)
+    rod_item_icon("dielectric-rod", (80, 92, 130))
+    casing_icon("dielectric-casing", (95, 105, 140))
+    glass_icon("photoelectric-pane", fill=(40, 70, 150, 220), edge=(120, 170, 255, 255))
+    plate_icon("thermoelectric-plate", (190, 110, 60), (255, 200, 90))
     ingot_icon("energized-steel", (205, 215, 225), glow=True)
     gem_icon("blazing-crystal", (245, 160, 40))
     gem_icon("niotic-crystal", (70, 200, 235))
