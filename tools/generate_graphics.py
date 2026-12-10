@@ -132,6 +132,111 @@ def lava_icon():
     return save_icon(drop_shadow(img), "lava")
 
 
+def droplet_icon(name, colors):
+    """A fluid droplet shaded from the outer colour to the inner one."""
+    img = canvas(64)
+    d = ImageDraw.Draw(img)
+    cx, cy = 32, 38
+    for k, col in enumerate(colors):
+        s = 1 - k * (0.68 / max(1, len(colors) - 1))
+        r = 18 * s
+        tip = cy - 30 * s
+        d.polygon([((cx - r * 0.92) * SS, (cy - r * 0.35) * SS), (cx * SS, tip * SS),
+                   ((cx + r * 0.92) * SS, (cy - r * 0.35) * SS)], fill=col + (255,))
+        d.ellipse([(cx - r) * SS, (cy - r) * SS, (cx + r) * SS, (cy + r) * SS], fill=col + (255,))
+    return save_icon(drop_shadow(img), name)
+
+
+def ingot_icon(name, color, glow=False):
+    img = canvas(64)
+    d = ImageDraw.Draw(img)
+
+    def P(pts):
+        return [(x * SS, y * SS) for x, y in pts]
+    top = [(14, 26), (44, 18), (54, 28), (24, 37)]
+    front = [(24, 37), (54, 28), (51, 42), (20, 52)]
+    side = [(14, 26), (24, 37), (20, 52), (10, 40)]
+    d.polygon(P(front), fill=shade(color, 0.72))
+    d.polygon(P(side), fill=shade(color, 0.5))
+    d.polygon(P(top), fill=shade(color, 1.12))
+    d.line(P(top + top[:1]), fill=shade(color, 0.4), width=SS)
+    d.line(P([(24, 37), (20, 52), (51, 42), (54, 28)]), fill=shade(color, 0.4), width=SS)
+    d.line(P([(14, 26), (10, 40), (20, 52)]), fill=shade(color, 0.4), width=SS)
+    d.line(P([(20, 27), (42, 21)]), fill=shade(color, 1.5), width=2 * SS)
+    out = drop_shadow(img)
+    if glow:
+        out = add_glow(out, color)
+    return save_icon(out, name)
+
+
+def add_glow(img, color):
+    a = img.split()[3]
+    halo = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    halo.paste(shade(color, 1.4)[:3] + (150,), (0, 0), a)
+    halo = halo.filter(ImageFilter.GaussianBlur(4 * SS))
+    return Image.alpha_composite(halo, img)
+
+
+def gem_icon(name, color, glow=True, sides=6):
+    img = canvas(64)
+    d = ImageDraw.Draw(img)
+    cx, cy, r = 32, 33, 21
+    outer = [(cx + math.cos(math.pi / 2 + 2 * math.pi * k / sides) * r * 0.82,
+              cy + math.sin(math.pi / 2 + 2 * math.pi * k / sides) * r) for k in range(sides)]
+    inner = [(cx + (x - cx) * 0.5, cy + (y - cy) * 0.5) for x, y in outer]
+    for k in range(sides):
+        a, b = outer[k], outer[(k + 1) % sides]
+        ia, ib = inner[k], inner[(k + 1) % sides]
+        mid_x = (a[0] + b[0]) / 2 - cx
+        mid_y = (a[1] + b[1]) / 2 - cy
+        light = 0.85 - 0.45 * (mid_x / r) * 0.6 - 0.5 * (mid_y / r) * -0.0 - 0.45 * (mid_y / r)
+        d.polygon([(a[0] * SS, a[1] * SS), (b[0] * SS, b[1] * SS), (ib[0] * SS, ib[1] * SS), (ia[0] * SS, ia[1] * SS)],
+                  fill=shade(color, light), outline=shade(color, 0.45), width=SS)
+    d.polygon([(x * SS, y * SS) for x, y in inner], fill=shade(color, 1.35), outline=shade(color, 0.6), width=SS)
+    d.line([((cx - 5) * SS, (cy - 2) * SS), ((cx + 2) * SS, (cy - 7) * SS)], fill=(255, 255, 255, 230), width=2 * SS)
+    out = drop_shadow(img)
+    if glow:
+        out = add_glow(out, color)
+    return save_icon(out, name)
+
+
+def shard_icon(name, color, seed):
+    rng = random.Random(seed)
+    img = canvas(64)
+    d = ImageDraw.Draw(img)
+    for cx, cy, ang, ln in [(20, 40, -1.2, 22), (34, 34, -1.75, 30), (46, 42, -2.2, 20), (28, 50, -0.6, 14)]:
+        ux, uy = math.cos(ang), math.sin(ang)
+        nx, ny = -uy, ux
+        w = ln * 0.24
+        tip = (cx + ux * ln * 0.6, cy + uy * ln * 0.6)
+        tail = (cx - ux * ln * 0.4, cy - uy * ln * 0.4)
+        left = (cx + nx * w, cy + ny * w)
+        right = (cx - nx * w, cy - ny * w)
+        d.polygon([(p[0] * SS, p[1] * SS) for p in (tip, left, tail)], fill=shade(color, 1.2))
+        d.polygon([(p[0] * SS, p[1] * SS) for p in (tip, right, tail)], fill=shade(color, 0.7))
+        d.line([(p[0] * SS, p[1] * SS) for p in (tip, left, tail, right, tip)], fill=shade(color, 0.4), width=SS)
+    return save_icon(drop_shadow(img), name)
+
+
+def block_icon(name, color):
+    img = canvas(64)
+    d = ImageDraw.Draw(img)
+
+    def P(pts):
+        return [(x * SS, y * SS) for x, y in pts]
+    top = [(32, 10), (54, 21), (32, 32), (10, 21)]
+    left = [(10, 21), (32, 32), (32, 56), (10, 44)]
+    right = [(54, 21), (32, 32), (32, 56), (54, 44)]
+    d.polygon(P(left), fill=shade(color, 0.75))
+    d.polygon(P(right), fill=shade(color, 0.5))
+    d.polygon(P(top), fill=shade(color, 1.25))
+    for poly in (top, left, right):
+        d.line(P(poly + poly[:1]), fill=shade(color, 0.3), width=SS)
+    d.line(P([(18, 20), (30, 14)]), fill=(200, 170, 255, 220), width=2 * SS)
+    d.line(P([(15, 30), (26, 36)]), fill=(150, 120, 210, 200), width=SS)
+    return save_icon(drop_shadow(img), name)
+
+
 def save_icon(img, name):
     out = finish(img, 64)
     out.save(ICONS / f"{name}.png")
@@ -257,6 +362,22 @@ def main():
     glass_icon()
     casing_icon()
     lava_icon()
+    iron, copper = (120, 150, 185), (205, 110, 65)
+    shard_icon("iron-shard", iron, 7)
+    shard_icon("copper-shard", copper, 8)
+    gem_icon("iron-crystal", iron, glow=False, sides=4)
+    gem_icon("copper-crystal", copper, glow=False, sides=4)
+    droplet_icon("iron-slurry", [(50, 70, 95), (90, 120, 150), (140, 170, 200), (200, 220, 235)])
+    droplet_icon("copper-slurry", [(95, 40, 20), (160, 80, 45), (215, 125, 80), (245, 190, 150)])
+    block_icon("obsidian", (70, 45, 110))
+    ingot_icon("infused-alloy", (215, 70, 60))
+    ingot_icon("reinforced-alloy", (90, 205, 225))
+    ingot_icon("atomic-alloy", (170, 95, 230))
+    ingot_icon("energized-steel", (205, 215, 225), glow=True)
+    gem_icon("blazing-crystal", (245, 160, 40))
+    gem_icon("niotic-crystal", (70, 200, 235))
+    gem_icon("spirited-crystal", (95, 215, 95))
+    gem_icon("nitro-crystal", (230, 60, 70))
     turbine_sheet()
     turbine_icon(64, ICONS / "wind-turbine.png")
     turbine_icon(256, TECH / "wind-power.png")

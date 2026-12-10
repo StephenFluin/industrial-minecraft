@@ -21,7 +21,48 @@ Progress is a chain of trigger technologies, like working through a quest book:
 
 The burner mining drill is gone. The vanilla electric mining drill, steam power and everything after them are untouched.
 
+## Mid and late game tiers
+
+**Mekanism-style factories.** Macerators and electric furnaces upgrade in place through four tiers. Each is crafted from
+the tier below plus an alloy.
+
+| Tier | Speed | Module slots | Alloy | Science |
+| --- | --- | --- | --- | --- |
+| Basic | 2× | 0 | Infused (iron plate + copper dust) | red, green |
+| Advanced | 3× | 1 | Infused | red, green |
+| Elite | 4× | 2 | Reinforced (infused + plastic) | + blue |
+| Ultimate | 6× | 3 | Atomic (reinforced + obsidian) | + blue |
+
+**Mekanism-style ore processing.** Each step adds a machine in front of the previous chain.
+
+| Yield | Chain | Science |
+| --- | --- | --- |
+| 2× | macerate → smelt | trigger |
+| 3× | wash → macerate → smelt | green |
+| 4× | inject (sulfuric acid) → wash → macerate → smelt | blue |
+| 5× | dissolve (acid) → crystallize → inject → wash → macerate → smelt | purple |
+
+**Powah-style power.** The Energizing orb draws 1 MW to make crystals; each crystal contains the one before it. Every
+tier of machine is crafted from the tier below plus four crystals.
+
+| Tier | Crystal | Energy cell | Solar panel | Furnator | Magmator |
+| --- | --- | --- | --- | --- | --- |
+| Starter | – | BatBox 1 MJ | 20 kW | 400 kW, 75% | 600 kW |
+| Hardened | Energized steel | 5 MJ | 40 kW | 800 kW, 80% | 1 MW |
+| Blazing | obsidian + coal dust | 15 MJ | 80 kW | 1.5 MW, 85% | 1.8 MW |
+| Niotic | + plastic | 40 MJ | 150 kW | 3 MW, 90% | 3.2 MW |
+| Spirited | + battery | 100 MJ | 250 kW | 5 MW, 95% | 5 MW |
+| Nitro | + processing unit | 250 MJ | 400 kW | 8 MW, 100% | 7.2 MW |
+
+Magmators get more energy from each unit of lava as they tier up (1.25× to 3×), since vents are the limiting resource.
+The **Compact reactor** burns uranium fuel cells straight into 30 MW with no heat pipes or turbines, at the cost of
+the vanilla reactor's neighbour bonus.
+
 ## Design notes
+
+- **Productivity** applies only to the final dust → plate smelt, so it cannot compound across a six-machine chain.
+- **The top tiers are a power fantasy on purpose.** A Nitro solar panel makes almost seven times a vanilla panel in the
+  same footprint; the cost is the nested crystal chain and the megawatts the orb burns making them.
 
 - **Quarry vs. drills.** A quarry outputs 1 ore/s from a 625-tile area and needs 350 kW. Twenty-five electric drills on
   the same area produce over ten times as much. The quarry wins on convenience, not throughput, and hands you mixed ores

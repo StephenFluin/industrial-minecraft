@@ -1,4 +1,16 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.2.0
+Date: 2026-12-10
+  Features:
+    - Mekanism tiers: Basic, Advanced, Elite and Ultimate crushing and smelting factories, built from infused, reinforced and atomic alloy.
+    - Ore quadrupling (Chemical injection chamber) and quintupling (Chemical dissolution chamber and Crystallizer).
+    - Powah tiers: Energizing orb, five crystals, and Hardened to Nitro energy cells, solar panels, furnators and magmators.
+    - Compact reactor that burns uranium fuel cells directly into electricity.
+    - Obsidian from lava and water.
+    - Every tier line works with the upgrade planner.
+  Balancing:
+    - Productivity now applies only to the final dust smelting step, so it cannot compound across the ore chain.
+---------------------------------------------------------------------------------------------------
 Version: 0.1.0
 Date: 2026-12-10
   Features:
