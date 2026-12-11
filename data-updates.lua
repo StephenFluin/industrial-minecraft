@@ -56,3 +56,12 @@ for _, tech in pairs(techs) do
     tech.imf_extra = nil
   end
 end
+
+-- Factorio reads a trailing "-N" on a technology name as a level and looks up the locale key without it
+-- ("imf-factories-4" -> "technology-name.imf-factories"). Each of ours has its own name, so point at it directly.
+for name, technology in pairs(data.raw.technology) do
+  if name:sub(1, 4) == "imf-" and name:match("%-%d+$") then
+    technology.localised_name = technology.localised_name or {"technology-name." .. name}
+    technology.localised_description = technology.localised_description or {"technology-description." .. name}
+  end
+end
