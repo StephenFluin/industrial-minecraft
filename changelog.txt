@@ -1,4 +1,19 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.10.0
+Date: 2026-12-13
+  Graphics:
+    - Third pass on every rendered building, adding small fittings: warning beacons and signs, maker's plates, lifting eyes, hand valves, junction boxes, drums, oil stains and puddles, and bolted feet under each chassis.
+    - Crusher: a vibrating feeder over the hopper, a turning shaft coupling, crumbs on the deck and a spill under the chute.
+    - Smelter: a spinning flyball governor, a jib crane with a swinging hook, cast ingots, a slag pot, spare bricks and embers in the ash tray.
+    - Infuser: a brass ring wobbling round the chamber, infusing dust in the hoppers, accumulators and reagent drums.
+    - Ore washer: foam on the water, spray from the nozzles, a fan on the stirrer motor and a hose reel.
+    - Crystallizer: a frame carrying the inner ring, arcs that jump from a lens to the crystals, sample jars and coolant plumbing.
+    - Injection chamber: a pumping injector head, labels on the capsule and frost on the feed pipes.
+    - Dissolution chamber: a manhole, a level tube with a float, a mixing blade sweeping behind the porthole, a pipe rack, drums, a leak under the pump and a capped stack.
+    - Essence farm: berry bushes among the crops, water fanning from the sprinkler, a crate of harvested essence, seed sacks, lanterns and drifting wisps.
+    - Storage network: the controller has turning tape reels, overhead cable ladders, motes circling the core, an aerial mast and an operator console; the interface, disk drive, importer and exporter have extra lights and fittings.
+    - Gauge needles tremble while a machine runs.
+---------------------------------------------------------------------------------------------------
 Version: 0.9.0
 Date: 2026-12-13
   Graphics:

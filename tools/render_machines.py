@@ -434,22 +434,37 @@ if bpy:
             rotation[axis] -= (frame - 1) / FRAMES * turn * 2 * math.pi
             obj.rotation_euler = rotation
 
-    def bob(obj, axis, amplitude, phase=0.0, power=1.0):
-        """Move out and back once per loop."""
+    def bob(obj, axis, amplitude, phase=0.0, power=1.0, beats=1):
+        """Move out and back `beats` times per loop."""
         start = obj.location[axis]
         for frame in range(1, FRAMES + 2):
-            travel = 0.5 * (1 - math.cos(((frame - 1) / FRAMES + phase) * 2 * math.pi))
+            travel = 0.5 * (1 - math.cos(((frame - 1) / FRAMES * beats + phase) * 2 * math.pi))
             obj.location[axis] = start + amplitude * travel ** power
             obj.keyframe_insert("location", frame=frame)
         obj.location[axis] = start
 
-    def sway(obj, axis, degrees, phase=0.0):
-        """Rock back and forth once per loop."""
+    def sway(obj, axis, degrees, phase=0.0, beats=1):
+        """Rock back and forth `beats` times per loop."""
         start = obj.rotation_euler[axis]
         for frame in range(1, FRAMES + 2):
-            obj.rotation_euler[axis] = start + rad(degrees) * math.sin(((frame - 1) / FRAMES + phase) * 2 * math.pi)
+            obj.rotation_euler[axis] = start + rad(degrees) * math.sin(((frame - 1) / FRAMES * beats + phase) * 2 * math.pi)
             obj.keyframe_insert("rotation_euler", frame=frame)
         obj.rotation_euler[axis] = start
+
+    def flash(obj, pattern):
+        """Show the object only on the frames where pattern(frame) is true; frames count from 0."""
+        for frame in range(1, FRAMES + 1):
+            size = 1.0 if pattern(frame - 1) else 0.0
+            obj.scale = (size, size, size)
+            obj.keyframe_insert("scale", frame=frame)
+
+    def orbit(name, centre, radius, size, mat, turn=1.0, start=0.0):
+        """A small ball circling a point, `turn` times per loop."""
+        hub = pivot(name, centre)
+        ball = sphere(name + "-ball", size, (centre[0] + math.cos(start) * radius, centre[1] + math.sin(start) * radius, centre[2]), mat)
+        parent(ball, hub)
+        spin(hub, 2, turn)
+        return hub
 
     # ---------------------------------------------------------------- detail kit
     def fan(name, radius, location, m, blades=4, steps=2):
@@ -529,9 +544,11 @@ if bpy:
         rod("gauge-face", point + out * 0.04, point + out * 0.052, radius * 0.8, m["dial"], 16)
         centre = point + out * 0.056
         if axis == 1:
-            box("gauge-needle", (radius * 1.1, 0.008, 0.016), centre, m["red"], 0, rotation=(0, needle, 0))
+            hand = box("gauge-needle", (radius * 1.1, 0.008, 0.016), centre, m["red"], 0, rotation=(0, needle, 0))
         else:
-            box("gauge-needle", (radius * 1.1, 0.016, 0.008), centre, m["red"], 0, rotation=(0, 0, needle))
+            hand = box("gauge-needle", (radius * 1.1, 0.016, 0.008), centre, m["red"], 0, rotation=(0, 0, needle))
+        if FRAMES > 4:
+            sway(hand, axis, 9.0, needle, beats=2)   # the needle trembles while the machine runs
 
     def lamp(m, location, mat="lamp"):
         x, y, z = location
@@ -601,6 +618,89 @@ if bpy:
         for level in (height, height * 0.5):
             pipe("rail", [p + UP * level for p in points], 0.014, m["hazard-plain"], bend=0.04)
 
+    def splat(name, location, radius, mat, turn=0.0):
+        """A flat puddle or stain."""
+        obj = sphere(name, radius, location, mat, scale=(1, 0.7, 0.04))
+        obj.rotation_euler = (0, 0, turn)
+        return obj
+
+    def drum(m, x, y, z, mat="casing", radius=0.14, height=0.36, band="hazard-plain"):
+        cylinder("drum", radius, height, (x, y, z + height / 2), m[mat], vertices=20, bevel=0.012)
+        for level in (0.3, 0.7):
+            torus("drum-rib", radius + 0.003, 0.012, (x, y, z + height * level), m[mat])
+        torus("drum-band", radius + 0.004, 0.02, (x, y, z + height * 0.5), m[band])
+        cylinder("drum-bung", radius * 0.2, 0.02, (x + radius * 0.5, y, z + height + 0.008), m["dark"], vertices=8)
+
+    def crate(m, x, y, z, size=0.34, height=0.2):
+        box("crate", (size, size, height), (x, y, z + height / 2), m["wood"], 0.012)
+        box("crate-inside", (size - 0.07, size - 0.07, 0.02), (x, y, z + height), m["black"], 0)
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                box("crate-post", (0.05, 0.05, height + 0.03), (x + sx * size / 2, y + sy * size / 2, z + height / 2 + 0.01),
+                    m["wood"], 0.008)
+            box("crate-slat", (0.04, size, 0.04), (x + sx * size / 2, y, z + height * 0.5), m["wood"], 0.006)
+
+    def sign(m, location, size=0.16, axis=1):
+        """A warning plate facing the camera (axis 1) or lying face up (axis 2): yellow with a black mark."""
+        x, y, z = location
+        if axis == 1:
+            box("sign", (size, 0.02, size), (x, y - 0.01, z), m["hazard-plain"], 0.006)
+            box("sign-mark", (size * 0.16, 0.02, size * 0.4), (x, y - 0.016, z + size * 0.12), m["black"], 0)
+            box("sign-mark", (size * 0.16, 0.02, size * 0.14), (x, y - 0.016, z - size * 0.28), m["black"], 0)
+        else:
+            box("sign", (size, size, 0.02), (x, y, z + 0.01), m["hazard-plain"], 0.006)
+            box("sign-mark", (size * 0.16, size * 0.4, 0.02), (x, y + size * 0.12, z + 0.016), m["black"], 0)
+            box("sign-mark", (size * 0.16, size * 0.14, 0.02), (x, y - size * 0.28, z + 0.016), m["black"], 0)
+
+    def nameplate(m, location, width=0.2, axis=1):
+        """A small brass maker's plate, facing the camera (axis 1) or lying face up (axis 2)."""
+        x, y, z = location
+        if axis == 1:
+            box("nameplate", (width, 0.015, width * 0.42), (x, y - 0.008, z), m["brass"], 0.004)
+            bolts("nameplate-bolts", [(x + sx * width * 0.4, y - 0.016, z) for sx in (-1, 1)], m["steel"], 0.012, 0.012, axis=1)
+        else:
+            box("nameplate", (width, width * 0.42, 0.015), (x, y, z + 0.008), m["brass"], 0.004)
+            bolts("nameplate-bolts", [(x + sx * width * 0.4, y, z + 0.016) for sx in (-1, 1)], m["steel"], 0.012, 0.012)
+
+    def beacon(m, location, mat="led3"):
+        """A warning light that blinks in the glow sheet."""
+        x, y, z = location
+        cylinder("beacon-base", 0.055, 0.04, (x, y, z + 0.02), m["dark"], vertices=12)
+        cylinder("beacon", 0.042, 0.08, (x, y, z + 0.08), m[mat], vertices=12)
+        cylinder("beacon-cap", 0.05, 0.016, (x, y, z + 0.126), m["dark"], vertices=12)
+
+    def valve(m, location, radius=0.07, mat="red"):
+        """A valve body with a hand wheel lying flat on top."""
+        x, y, z = location
+        sphere("valve-body", radius * 0.9, (x, y, z), m["brass"])
+        cylinder("valve-stem", radius * 0.25, radius * 1.6, (x, y, z + radius * 0.9), m["steel"], vertices=8)
+        wheel("valve-wheel", (x, y, z + radius * 1.7), radius, m, rim=radius * 0.2, bars=2, steps=0, rim_mat=mat, axis=2)
+
+    def eye(m, location, radius=0.05):
+        """A lifting eye standing on a surface."""
+        x, y, z = location
+        torus("eye", radius, radius * 0.3, (x, y, z + radius), m["steel"], rotation=(rad(90), 0, 0))
+
+    def conduit(m, points, radius=0.018, mat="steel", every=0.3):
+        """A thin pipe held down by clamps."""
+        pipe("conduit", points, radius, m[mat], bend=0.05)
+        clamps = []
+        for a, b in zip(points, points[1:]):
+            a, b = Vector(a), Vector(b)
+            count = int((b - a).length / every)
+            for k in range(1, count + 1):
+                clamps.append((tuple(a + (b - a) * k / (count + 1)), (radius * 3.2,) * 3))
+        if clamps:
+            cubes("conduit-clamps", clamps, m["dark"])
+
+    def junction(m, location, size=(0.16, 0.12, 0.14), led=None):
+        """A junction box standing on a surface, with an optional status light on its front."""
+        x, y, z = location
+        box("junction", size, (x, y, z + size[2] / 2), m["dark"], 0.015)
+        box("junction-lid", (size[0] * 0.8, size[1] * 0.8, 0.015), (x, y, z + size[2] + 0.004), m["casing"], 0.004)
+        if led:
+            cubes("junction-light", [((x, y - size[1] / 2 - 0.005, z + size[2] * 0.6), (0.045, 0.02, 0.045))], m[led])
+
     def base_block(m, height, size=2.62, band=True):
         """Shared chassis: dark plinth, casing block with a seam and rivets, corner posts with accent caps,
         accent band."""
@@ -621,6 +721,11 @@ if bpy:
             box("band-front", (size + 0.04, 0.04, 0.12), (0, -half, 0.34), m["accent"], 0.01)
             box("band-left", (0.04, size + 0.04, 0.12), (-half, 0, 0.34), m["accent"], 0.01)
             box("band-right", (0.04, size + 0.04, 0.12), (half, 0, 0.34), m["accent"], 0.01)
+        for sx in (-1, 1):
+            box("seam-upright", (0.014, 0.014, height - 0.1), (sx * size * 0.18, -half - 0.001, 0.22 + height / 2), m["black"], 0)
+            box("foot", (0.34, 0.16, 0.09), (sx * (half - 0.4), -half - 0.17, 0.045), m["dark"], 0.02)
+        bolts("foot-bolts", [(sx * (half - 0.4) + dx, -half - 0.2, 0.09) for sx in (-1, 1) for dx in (-0.1, 0.1)],
+              m["steel"], 0.024, 0.02)
         count = int(size / 0.2)
         bolts("plinth-bolts", [(-half + 0.1 + k * (size - 0.2) / (count - 1), -half - 0.12, 0.12) for k in range(count)],
               m["steel"], 0.022, 0.02, axis=1)
@@ -697,6 +802,40 @@ if bpy:
         box("chute-guard", (0.6, 0.06, 0.04), (-0.72, F - 0.25, 0.4), m["hazard"], 0.008)
         lamp(m, (-1.08, F - 0.1, top - 0.1))
 
+
+        # vibrating feeder over the back of the hopper
+        feeder = box("feeder", (0.7, 0.5, 0.05), (0.35, hy + 0.93, top + 0.42), m["dark"], 0.01, rotation=(rad(22), 0, 0))
+        for sx in (-1, 1):
+            parent(box("feeder-side", (0.06, 0.5, 0.16), (0.35 + sx * 0.35, hy + 0.93, top + 0.48), m["hazard-plain"], 0.012,
+                       rotation=(rad(22), 0, 0)), feeder)
+        for k in range(6):
+            dy = rng.uniform(-0.18, 0.18)
+            parent(rock("feed-rock", (0.35 + rng.uniform(-0.24, 0.24), hy + 0.93 + dy, top + 0.49 + dy * 0.4),
+                        rng.uniform(0.06, 0.09), m["rock"], rng), feeder)
+        bob(feeder, 1, -0.035, beats=4)
+        for sx in (-1, 1):
+            rod("feeder-leg", (0.35 + sx * 0.3, hy + 1.09, top), (0.35 + sx * 0.3, hy + 1.09, top + 0.48), 0.03, m["dark"], 8)
+        # drive details
+        coupling = cylinder("coupling", 0.085, 0.1, (0.4, -1.04, top + 0.17), m["dark"], rotation=(0, rad(90), 0), vertices=16)
+        bpy.ops.object.transform_apply(location=False, rotation=True, scale=False)
+        parent(bolts("coupling-bolts", ring_points((0.455, -1.04, top + 0.17), 0.055, 4, axis=0), m["tooth"], 0.018, 0.02, axis=0),
+               coupling)
+        spin(coupling, 0, 1 / 4)
+        cylinder("grease-cup", 0.035, 0.07, (0.66, -1.04, top + 0.3), m["brass"], vertices=10)
+        cylinder("grease-cap", 0.042, 0.02, (0.66, -1.04, top + 0.345), m["red"], vertices=10)
+        beacon(m, (0.0, -1.04, top + 0.31))
+        splat("oil", (0.1, -1.22, top + 0.012), 0.14, m["oil"], 0.4)
+        splat("oil", (-0.3, -1.2, top + 0.012), 0.08, m["oil"], 1.2)
+        nameplate(m, (-0.69, -1.215, top + 0.19), 0.2)
+        for sx, sy in ((-1, -1), (1, -1), (-1, 1), (1, 1)):
+            eye(m, (sx * 1.03, hy + sy * 0.89, top + 0.455))
+        for k in range(8):   # crumbs on the deck and a spill under the chute
+            rock("crumb", (rng.uniform(-1.05, 1.05), rng.uniform(-1.25, -0.85), top + 0.02), rng.uniform(0.02, 0.035), m["rock"], rng)
+        for k in range(7):
+            rock("spill", (-0.72 + rng.uniform(-0.26, 0.26), F - 0.22 - rng.uniform(0, 0.13), rng.uniform(0.03, 0.07)),
+                 rng.uniform(0.04, 0.07), m["rock"], rng)
+        bolts("hopper-bolts", [(-0.9 + k * 0.3, hy - 1.02, top + 0.33) for k in range(7)], m["steel"], 0.02, 0.02, axis=1)
+
     # ---------------------------------------------------------------- smelter
     def build_smelter(m):
         """A furnace: brick-lined mouth with glowing bars, two crucibles pouring into a mould, a stack and a fan."""
@@ -761,6 +900,44 @@ if bpy:
         bob(piston, 0, -0.07)
         lamp(m, (0.36, -1.2, top + 0.02))
 
+
+        # flyball governor between the blower and the stack
+        governor = pivot("governor", (0.0, -1.0, top + 0.42))
+        cylinder("governor-base", 0.09, 0.06, (0.0, -1.0, top + 0.05), m["dark"], vertices=16)
+        parent(rod("governor-shaft", (0.0, -1.0, top + 0.06), (0.0, -1.0, top + 0.5), 0.02, m["tooth"], 8), governor)
+        for side in (-1, 1):
+            parent(rod("governor-arm", (0.0, -1.0, top + 0.47), (side * 0.13, -1.0, top + 0.31), 0.012, m["steel"], 6), governor)
+            parent(sphere("governor-ball", 0.048, (side * 0.14, -1.0, top + 0.3), m["brass"]), governor)
+        parent(cylinder("governor-cap", 0.035, 0.03, (0.0, -1.0, top + 0.5), m["brass"], vertices=10), governor)
+        spin(governor, 2, 1.0)
+        # cast ingots, a slag pot and spare bricks
+        for dy in (-0.06, 0.06):
+            box("ingot", (0.24, 0.1, 0.06), (0.52, -0.42 + dy, top + 0.055), m["tooth"], 0.015)
+        box("ingot", (0.1, 0.24, 0.06), (0.52, -0.42, top + 0.115), m["tooth"], 0.015)
+        cylinder("slag-pot", 0.12, 0.16, (-0.36, -0.2, top + 0.105), m["rust"], bevel=0.02, vertices=20)
+        cylinder("slag", 0.09, 0.02, (-0.36, -0.2, top + 0.18), m["hot"], vertices=20)
+        torus("slag-rim", 0.115, 0.018, (-0.36, -0.2, top + 0.185), m["dark"])
+        for index, (x, y, z, turn) in enumerate(((0.6, -1.19, 0.055, 0.1), (0.78, -1.2, 0.055, -0.15), (0.69, -1.19, 0.115, 0.5))):
+            box("brick", (0.16, 0.08, 0.06), (x, y, top + z), m["brick"], 0.008, rotation=(0, 0, turn))
+        # jib crane with a hook over the pour channel
+        rod("jib-post", (0, 0.88, top), (0, 0.88, top + 1.05), 0.04, m["dark"], 10)
+        cylinder("jib-foot", 0.09, 0.05, (0, 0.88, top + 0.05), m["dark"], vertices=12)
+        box("jib-arm", (0.07, 0.9, 0.08), (0, 0.5, top + 1.0), m["dark"], 0.01)
+        box("jib-tip", (0.08, 0.12, 0.09), (0, 0.08, top + 1.0), m["hazard"], 0.01)
+        rod("jib-brace", (0, 0.88, top + 0.68), (0, 0.5, top + 0.98), 0.016, m["steel"], 6)
+        hook = pivot("hook", (0, 0.14, top + 1.0))
+        parent(rod("hook-chain", (0, 0.14, top + 1.0), (0, 0.14, top + 0.66), 0.008, m["steel"], 6), hook)
+        parent(box("hook-block", (0.07, 0.05, 0.08), (0, 0.14, top + 0.64), m["hazard-plain"], 0.01), hook)
+        parent(torus("hook-eye", 0.035, 0.012, (0, 0.14, top + 0.57), m["tooth"], rotation=(rad(90), 0, 0)), hook)
+        sway(hook, 0, 5.0)
+        # stack: climbing rungs and soot
+        cubes("stack-rungs", [((0.92, -0.995, top + 0.2 + k * 0.13), (0.12, 0.03, 0.02)) for k in range(6)], m["steel"])
+        torus("stack-soot", 0.195, 0.032, (0.92, -0.8, top + 1.02), m["black"])
+        rng = random.Random(4)
+        for k in range(6):   # embers in the ash tray
+            rock("ember", (-0.42 + rng.uniform(-0.45, 0.45), F - 0.14 + rng.uniform(-0.05, 0.05), 0.33), rng.uniform(0.02, 0.035),
+                 m["hot"], rng)
+
     # ---------------------------------------------------------------- infuser
     def build_infuser(m):
         """A caged glass chamber between two open hoppers with augers, under a press that pumps."""
@@ -817,6 +994,28 @@ if bpy:
         wheel("valve", (0.3, -0.98, top + 0.16), 0.09, m, rim=0.016, bars=2, steps=0, rim_mat="red", axis=2)
         lamp(m, (-0.5, -1.12, top + 0.02))
 
+
+        # a brass ring wobbling round the chamber
+        halo = pivot("halo", (0, 0, top + 0.37))
+        parent(torus("halo-ring", 0.655, 0.022, (0, 0, top + 0.37), m["brass"], rotation=(rad(13), 0, 0)), halo)
+        parent(sphere("halo-node", 0.05, (0.655, 0, top + 0.37), m["hot"]), halo)
+        parent(sphere("halo-node", 0.05, (-0.655, 0, top + 0.37), m["hot"]), halo)
+        spin(halo, 2, 1.0)
+        rng = random.Random(9)
+        for sx in (-1, 1):   # infusing dust lying in the hoppers
+            for k in range(7):
+                rock("dust", (sx * 0.98 + rng.choice((-1, 1)) * rng.uniform(0.15, 0.19), rng.uniform(-0.62, 0.62), top + 0.235),
+                     rng.uniform(0.035, 0.055), m["hot"], rng)
+            tank("accumulator", sx * 1.0, 1.04, top, 0.12, 0.34, m, "steel", bands=(0.7,), valve=False)
+            pipe("accumulator-line", [(sx * 0.88, 1.04, top + 0.14), (sx * 0.4, 1.04, top + 0.14)], 0.03, m["copper"], 0.05)
+        drum(m, -0.98, -0.93, top, "casing", 0.11, 0.28)
+        drum(m, -0.8, -1.11, top, "rust", 0.11, 0.28, band="white")
+        junction(m, (0.98, -1.0, top), led="led2")
+        beacon(m, (0.98, -1.0, top + 0.15))
+        cable("junction-lead", (0.9, -0.98, top + 0.14), (0.05, -0.86, top + 0.8), m["rubber"], 0.06, 0.016)
+        sign(m, (-1.03, F - 0.005, 0.55), 0.13)
+        splat("stain", (0.3, -1.14, top + 0.03), 0.09, m["oil"], 0.8)
+
     # ---------------------------------------------------------------- washer
     def build_washer(m):
         """An open tub of churning water with paddles, a spray bar, a pump and a filter."""
@@ -865,6 +1064,31 @@ if bpy:
         box("spout", (0.46, 0.3, 0.14), (0.86, F - 0.1, 0.36), m["steel"], 0.03)
         box("spout-water", (0.34, 0.26, 0.02), (0.86, F - 0.12, 0.435), m["water"], 0.0)
         lamp(m, (-1.08, F - 0.1, top - 0.1))
+
+
+        # foam on the water, spray from the nozzles, a cooling fan on the stirrer
+        for k in range(10):
+            blob = sphere("foam", rng.uniform(0.04, 0.085), (rng.uniform(-0.9, 0.9), ty + rng.uniform(-0.7, 0.7), top + 0.1),
+                          m["foam"], scale=(1, 0.8, 0.12))
+            bob(blob, 2, 0.015, rng.random())
+        for k in range(5):
+            cone("spray", 0.1, 0.26, (-0.8 + k * 0.4, ty + 0.62, top + 0.22), m["spray"], vertices=12)
+        fan("stirrer-fan", 0.15, (0, ty, top + 1.05), m, blades=4, steps=1)
+        bolts("bridge-bolts", [(sx * (0.35 + k * 0.2), ty + sy * 0.09, top + 0.61) for sx in (-1, 1) for sy in (-1, 1) for k in range(2)],
+              m["steel"], 0.02, 0.02)
+        wheel("spray-valve", (1.2, ty + 0.95, top + 0.5), 0.085, m, rim=0.016, bars=2, steps=0, rim_mat="red", axis=2)
+        # hose reel, pump gauge, mud and puddles
+        torus("hose", 0.12, 0.045, (-1.0, -1.06, top + 0.19), m["rubber"], rotation=(rad(90), 0, 0))
+        rod("hose-hub", (-1.0, -1.12, top + 0.19), (-1.0, -1.0, top + 0.19), 0.05, m["steel"], 12)
+        box("hose-stand", (0.2, 0.14, 0.06), (-1.0, -1.06, top + 0.03), m["dark"], 0.01)
+        gauge(m, (0.55, -1.05, top + 0.285), 0.055, axis=2, needle=0.7)
+        splat("mud", (-0.5, -0.92, top + 0.03), 0.1, m["soil"], 0.3)
+        splat("mud", (0.1, -0.86, top + 0.03), 0.07, m["soil"], 1.7)
+        splat("mud", (-0.9, -0.7, top + 0.26), 0.07, m["soil"], 0.9)
+        splat("puddle", (1.06, -1.2, top + 0.012), 0.12, m["water"], 0.5)
+        for k in range(3):   # riffle bars in the spout
+            box("riffle", (0.4, 0.03, 0.03), (0.86, F - 0.04 - k * 0.07, 0.445), m["dark"], 0.004)
+        nameplate(m, (0.25, F - 0.005, 0.43), 0.2)
 
     # ---------------------------------------------------------------- crystallizer
     def build_crystallizer(m):
@@ -917,6 +1141,38 @@ if bpy:
             box("sink-fin", (0.035, 0.16, 0.14), (-0.26 + k * 0.105, 1.2, top + 0.08), m["steel"], 0.005)
         lamp(m, (-1.08, F - 0.1, top - 0.1))
 
+
+        # frame carrying the inner ring, and a lens under its hub
+        for k in range(3):
+            angle = 2 * math.pi * k / 3 + 0.5
+            rod("frame-strut", (math.cos(angle) * 1.02, math.sin(angle) * 1.02, top + 0.9), (0, 0, top + 1.3), 0.02, m["steel"], 8)
+        sphere("frame-apex", 0.065, (0, 0, top + 1.3), m["brass"])
+        rod("spindle", (0, 0, top + 1.3), (0, 0, top + 0.98), 0.018, m["tooth"], 8)
+        sphere("lens", 0.085, (0, 0, top + 0.9), m["glass"])
+        # arcs that jump from the lens to the crystals, seen only in the glow sheet
+        for index, (target, frames) in enumerate((((0.26, -0.2, 0.46), (5, 6)), ((-0.3, 0.14, 0.42), (14, 15, 16)),
+                                                  ((0.04, 0.36, 0.45), (24, 25)), ((-0.1, -0.34, 0.4), (10,)))):
+            start, end = Vector((0, 0, top + 0.84)), Vector((target[0], target[1], top + target[2]))
+            points = [start] + [start.lerp(end, t) + Vector((rng.uniform(-0.07, 0.07), rng.uniform(-0.07, 0.07), 0))
+                                for t in (0.25, 0.5, 0.75)] + [end]
+            flash(pipe("arc", points, 0.014, m["spark"], bend=0.01), lambda f, frames=frames: f in frames)
+        for sx in (-1, 1):   # small growth in the tray corners
+            for sy in (-1, 1):
+                for k in range(3):
+                    height = rng.uniform(0.08, 0.2)
+                    cone("crystal-small", rng.uniform(0.04, 0.07), height,
+                         (sx * rng.uniform(0.62, 0.86), sy * rng.uniform(0.62, 0.86), top + 0.1 + height / 2), m["hot"], vertices=6,
+                         rotation=(rng.uniform(-0.4, 0.4), rng.uniform(-0.4, 0.4), rng.uniform(0, 1)))
+        # coolant plumbing and sample jars along the edges
+        pipe("coolant", [(-1.21, 1.08, top + 0.05), (-1.21, -1.08, top + 0.05)], 0.035, m["copper"], 0.05, m["steel"])
+        pipe("coolant", [(-1.0, -1.21, top + 0.05), (0.25, -1.21, top + 0.05)], 0.035, m["copper"], 0.05, m["steel"])
+        valve(m, (-0.4, -1.21, top + 0.06), 0.055)
+        for x in (0.52, 0.7, 0.88):
+            cylinder("jar", 0.05, 0.12, (x, -1.21, top + 0.06), m["glass"], vertices=12)
+            cylinder("jar-sample", 0.035, 0.08, (x, -1.21, top + 0.05), m["hot"], vertices=12)
+            cylinder("jar-lid", 0.052, 0.02, (x, -1.21, top + 0.13), m["dark"], vertices=12)
+        beacon(m, (1.21, -0.9, top))
+
     # ---------------------------------------------------------------- injection chamber
     def build_injector(m):
         """A ribbed pressure capsule fed by three gas canisters with pumping valves, and a valve wheel in front."""
@@ -956,6 +1212,24 @@ if bpy:
         pipe("manifold", [(-0.3, -1.0, top + 0.06), (-1.0, -1.0, top + 0.06)], 0.04, m["copper"], 0.08, m["steel"])
         cable("sensor", (0.36, -0.2, top + 1.12), (1.05, -0.9, top + 0.05), m["rubber"], 0.1, 0.014)
         lamp(m, (-1.08, F - 0.1, top - 0.1))
+
+
+        # labels on the capsule, a pumping injector head, straps, frost and a warning stripe
+        box("label", (0.2, 0.02, 0.15), (-0.125, -0.525, top + 0.995), m["hazard"], 0.004, rotation=(rad(-45), 0, 0))
+        box("label", (0.2, 0.02, 0.15), (0.125, -0.525, top + 0.995), m["white"], 0.004, rotation=(rad(-45), 0, 0))
+        cylinder("inlet", 0.14, 0.08, (0, -0.15, top + 1.17), m["dark"], vertices=20, bevel=0.015)
+        bolts("inlet-bolts", ring_points((0, -0.15, top + 1.21), 0.115, 6), m["steel"], 0.016, 0.015)
+        head = cylinder("injector-head", 0.065, 0.18, (0, -0.15, top + 1.33), m["tooth"], vertices=12)
+        parent(cylinder("injector-cap", 0.09, 0.03, (0, -0.15, top + 1.43), m["brass"], vertices=12), head)
+        bob(head, 2, -0.08, beats=2)
+        for k in range(3):
+            x = -0.7 + k * 0.7
+            torus("canister-strap", 0.248, 0.018, (x, 0.88, top + 0.24), m["dark"])
+            torus("frost", 0.045, 0.022, (x, 0.55, top + 0.955), m["white"], rotation=(rad(78), 0, 0))
+        box("deck-stripe", (2.2, 0.05, 0.02), (0, -1.27, top + 0.012), m["hazard"], 0.004)
+        beacon(m, (-1.12, -0.78, top))
+        junction(m, (1.14, -0.78, top), (0.14, 0.14, 0.12), led="led2")
+        nameplate(m, (-0.7, F - 0.005, 0.32), 0.2)
 
     # ---------------------------------------------------------------- dissolution chamber (5x5)
     def build_dissolver(m):
@@ -1023,6 +1297,51 @@ if bpy:
         lamp(m, (-2.08, F - 0.1, top - 0.1))
         lamp(m, (2.08, F - 0.1, top - 0.1))
 
+
+        # manhole on the dome
+        cylinder("manhole", 0.26, 0.1, (-0.38, -0.92, top + 1.42), m["dark"], bevel=0.02)
+        cylinder("manhole-lid", 0.21, 0.04, (-0.38, -0.92, top + 1.48), m["casing"], bevel=0.01)
+        bolts("manhole-bolts", ring_points((-0.38, -0.92, top + 1.475), 0.235, 8), m["steel"], 0.02, 0.02)
+        wheel("manhole-wheel", (-0.38, -0.92, top + 1.55), 0.12, m, rim=0.022, bars=2, steps=0, rim_mat="red", axis=2)
+        # level tube with a float, and a mixing blade sweeping behind the porthole
+        rod("level-tube", (0.6, -1.5, top + 0.2), (0.6, -1.5, top + 1.0), 0.04, m["glass"], 12)
+        rod("level-fill", (0.6, -1.5, top + 0.2), (0.6, -1.5, top + 0.62), 0.026, m["hot"], 10)
+        for z in (0.2, 0.6, 1.0):
+            box("level-bracket", (0.12, 0.12, 0.04), (0.6, -1.48, top + z), m["dark"], 0.01)
+        bob(sphere("level-float", 0.036, (0.6, -1.5, top + 0.62), m["brass"]), 2, 0.12)
+        blade = box("porthole-blade", (0.7, 0.012, 0.1), (0, -1.526, top + 0.72), m["black"], 0)
+        spin(blade, 1, 0.5)
+        # pipe rack along the left edge
+        for index, (x, mat) in enumerate(((-1.9, "copper"), (-2.02, "white"), (-2.14, "steel"))):
+            pipe("rack-pipe", [(x, -1.2, top + 0.34), (x, 1.2, top + 0.34)], 0.045, m[mat], 0.05, m["dark"])
+        for y in (-0.9, 0.0, 0.9):
+            box("rack-beam", (0.42, 0.06, 0.05), (-2.02, y, top + 0.27), m["dark"], 0.01)
+            for x in (-2.2, -1.84):
+                box("rack-leg", (0.05, 0.05, 0.26), (x, y, top + 0.14), m["dark"], 0.008)
+        valve(m, (-1.9, 0.45, top + 0.36), 0.06)
+        valve(m, (-2.14, -0.45, top + 0.36), 0.06, mat="accent")
+        # drums on the right, a leak under the pump, a valve on the pump line
+        drum(m, 2.03, 0.2, top)
+        drum(m, 2.03, 0.52, top, "rust", band="white")
+        drum(m, 1.92, 0.86, top, "steel")
+        splat("leak", (0.3, -1.74, top + 0.03), 0.15, m["hot"], 0.6)
+        splat("oil", (1.75, -1.6, top + 0.03), 0.12, m["oil"], 2.0)
+        valve(m, (0.0, -1.78, top + 0.2), 0.075)
+        # stack cap and stays
+        for angle in (0.5, 2.6, 4.7):
+            rod("cap-strut", (-0.75 + math.cos(angle) * 0.14, 0.75 + math.sin(angle) * 0.14, top + 2.14),
+                (-0.75 + math.cos(angle) * 0.14, 0.75 + math.sin(angle) * 0.14, top + 2.26), 0.013, m["steel"], 8)
+        cone("stack-cap", 0.24, 0.09, (-0.75, 0.75, top + 2.29), m["dark"], vertices=20)
+        cable("stay", (-0.75, 0.6, top + 2.0), (-0.3, 0.2, top + 1.55), m["steel"], 0.0, 0.009)
+        cable("stay", (-0.9, 0.75, top + 2.0), (-1.15, 0.3, top + 1.4), m["steel"], 0.0, 0.009)
+        # small fittings
+        beacon(m, (-1.84, -2.08, top + 0.83))
+        sign(m, (-0.17, F - 0.005, 0.55), 0.14)
+        for sx in (-1, 1):
+            gauge(m, (sx * 1.75 + 0.22, -1.75 - 0.365, top + 0.76), 0.06, needle=1.0 + sx)
+        nameplate(m, (1.5, -1.9 - 0.255, top + 0.14), 0.22)
+        conduit(m, [(1.6, -1.55, top + 0.04), (1.6, -1.1, top + 0.04), (2.15, -1.1, top + 0.04)], 0.02)
+
     # ---------------------------------------------------------------- essence farm
     def build_farm(m):
         """A raised wooden planter of swaying crops under grow lamps, with a sprinkler, drip lines and a barrel."""
@@ -1053,10 +1372,20 @@ if bpy:
             pipe("drip-line", [(-1.12, y - 0.13, 0.52), (1.12, y - 0.13, 0.52)], 0.016, m["rubber"])
             for col in range(5):
                 x = -0.96 + col * 0.48
-                if abs(x) < 0.2 and abs(y) < 0.4:
-                    continue
+                if (abs(x) < 0.2 and abs(y) < 0.4) or (col, row) in ((0, 3), (4, 3), (4, 0)):
+                    continue   # the sprinkler, barrel, sacks and crate stand here
                 height = 0.26 + 0.07 * ((row * 5 + col * 3) % 4)
                 stalk = pivot("plant", (x, y, 0.5))
+                if (row + col * 2) % 3 == 0:   # a low bush with berries
+                    for k in range(4):
+                        angle = rng.uniform(0, 6.28)
+                        parent(sphere("bush", rng.uniform(0.08, 0.11), (x + math.cos(angle) * 0.07, y + math.sin(angle) * 0.07,
+                                                                         0.56 + k * 0.035), m["leaf"], scale=(1, 1, 0.75)), stalk)
+                    for k in range(3):
+                        angle = rng.uniform(0, 6.28)
+                        parent(sphere("berry", 0.04, (x + math.cos(angle) * 0.12, y + math.sin(angle) * 0.12, 0.66), m["hot"]), stalk)
+                    sway(stalk, 1, 3.0, rng.random())
+                    continue
                 parent(cylinder("stem", 0.022, height, (x, y, 0.5 + height / 2), m["leaf"], vertices=8), stalk)
                 for level, reach in ((0.4, 0.11), (0.72, 0.08)):
                     turn = rng.uniform(0, 3.1)
@@ -1094,12 +1423,32 @@ if bpy:
         pipe("barrel-pipe", [(-0.7, 0.85, 0.62), (-0.3, 0.45, 0.62), (0, 0.1, 0.62)], 0.035, m["copper"], 0.1, m["steel"])
         cylinder("bucket", 0.11, 0.18, (0.98, 1.02, 0.56), m["steel"], vertices=16)
         cylinder("bucket-water", 0.09, 0.01, (0.98, 1.02, 0.655), m["water"], vertices=16)
-        rod("spade-handle", (1.12, -1.0, 0.5), (1.2, -1.22, 1.05), 0.018, m["wood"], 8)
-        box("spade-blade", (0.14, 0.03, 0.2), (1.1, -0.97, 0.52), m["steel"], 0.01, rotation=(rad(-20), 0, 0))
+        rod("spade-handle", (-1.12, -1.0, 0.5), (-1.2, -1.22, 1.05), 0.018, m["wood"], 8)
+        box("spade-blade", (0.14, 0.03, 0.2), (-1.1, -0.97, 0.52), m["steel"], 0.01, rotation=(rad(-20), 0, 0))
         box("panel", (0.6, 0.05, 0.26), (0.8, -1.39, 0.25), m["dark"], 0.02)
         box("screen", (0.34, 0.03, 0.14), (0.72, -1.42, 0.26), m["screen"], 0.01)
         for k, light in enumerate(("led1", "led2")):
             box("button", (0.05, 0.04, 0.05), (1.0, -1.42, 0.2 + k * 0.1), m[light], 0.008)
+
+
+        # water fanning out from the sprinkler
+        for sx in (-1, 1):
+            jet = cone("jet", 0.16, 0.42, (sx * 1.0, 0, 1.12), m["spray"], vertices=10, rotation=(0, sx * rad(-52), 0))
+            parent(jet, arm)
+        # a crate of harvested essence, seed sacks, lanterns and drifting wisps
+        crate(m, 0.96, -0.9, 0.47, 0.36, 0.18)
+        for k in range(6):
+            sphere("essence", 0.055, (0.96 + rng.uniform(-0.11, 0.11), -0.9 + rng.uniform(-0.11, 0.11), 0.66 + rng.uniform(0, 0.03)), m["hot"])
+        sphere("seed-sack", 0.17, (0.62, 1.1, 0.56), m["sack"], scale=(1, 0.75, 0.6))
+        sphere("seed-sack", 0.15, (0.72, 1.05, 0.7), m["sack"], scale=(1, 0.8, 0.5))
+        for sx in (-1, 1):
+            lamp(m, (sx * 1.3, -1.3, 0.68))
+        orbit("wisp", (0.1, 0.0, 1.05), 0.75, 0.035, m["hot"], 1.0, 0.6)
+        orbit("wisp", (-0.1, 0.1, 0.85), 0.5, 0.03, m["hot"], -1.0, 3.5)
+        orbit("wisp", (0.0, -0.2, 1.2), 0.3, 0.025, m["hot"], 2.0, 2.0)
+        valve(m, (-0.5, 0.65, 0.64), 0.055)
+        gauge(m, (-0.95, 0.7, 0.9), 0.06, needle=1.2)
+        nameplate(m, (0.4, -1.375, 0.25), 0.16)
 
     # ---------------------------------------------------------------- storage controller (4x4)
     def build_controller(m):
@@ -1123,6 +1472,8 @@ if bpy:
                       m["tooth"], 0.025, 0.02)
                 for k in range(int(height / 0.14) - 1):
                     z = top + 0.14 + k * 0.14
+                    if sx < 0 and sy < 0 and k >= 3:
+                        continue   # the tape unit sits here
                     dark_bits.append(((x, y - 0.63, z), (1.05, 0.03, 0.095)))
                     for led in range(4):
                         leds[rng.choice(("led1", "led2", "led2", "led3"))].append(((x - 0.42 + led * 0.09, y - 0.647, z), (0.045, 0.03, 0.04)))
@@ -1171,6 +1522,38 @@ if bpy:
         lamp(m, (-1.58, F - 0.1, top - 0.08))
         lamp(m, (1.58, F - 0.1, top - 0.08))
 
+
+        # tape unit: two reels turning on the front left rack
+        box("tape-panel", (1.05, 0.03, 0.27), (-0.95, -1.58, top + 0.63), m["casing"], 0.008)
+        for index, x in enumerate((-1.2, -0.7)):
+            wheel("reel", (x, -1.61, top + 0.63), 0.105, m, rim=0.022, bars=3, steps=(1 if index else -1), rim_mat="white")
+        box("tape-head", (0.12, 0.04, 0.08), (-0.95, -1.6, top + 0.55), m["dark"], 0.008)
+        cubes("tape-lights", [((-0.95 + dx, -1.6, top + 0.71), (0.04, 0.03, 0.03)) for dx in (-0.06, 0.0, 0.06)], m["led2"])
+        # overhead cable ladders between the back and front racks
+        for sx in (-1, 1):
+            for x in (0.34, 0.62):
+                rod("ladder-rail", (sx * x, 0.42, top + 1.27), (sx * x, -0.42, top + 0.93), 0.014, m["steel"], 6)
+            for k in range(6):
+                t = (k + 0.5) / 6
+                rod("ladder-rung", (sx * 0.34, 0.42 - 0.84 * t, top + 1.27 - 0.34 * t), (sx * 0.62, 0.42 - 0.84 * t, top + 1.27 - 0.34 * t),
+                    0.01, m["steel"], 6)
+        # motes circling the core, a coolant ring at its foot
+        orbit("mote", (0, 0, top + 0.65), 0.4, 0.04, m["hot"], 1.0)
+        orbit("mote", (0, 0, top + 1.15), 0.36, 0.035, m["hot"], -1.0, 2.0)
+        torus("core-coolant", 0.46, 0.03, (0, 0, top + 0.05), m["copper"])
+        # aerial mast at the back, operator console at the front
+        rod("mast", (0, 1.66, top), (0, 1.66, top + 1.65), 0.025, m["steel"], 8)
+        for z, width in ((1.2, 0.36), (1.4, 0.26), (1.55, 0.16)):
+            rod("mast-bar", (-width / 2, 1.66, top + z), (width / 2, 1.66, top + z), 0.012, m["steel"], 6)
+        sphere("mast-light", 0.035, (0, 1.66, top + 1.68), m["led3"])
+        box("desk", (0.6, 0.2, 0.14), (-1.0, -1.69, top + 0.07), m["dark"], 0.02)
+        box("desk-screen", (0.3, 0.16, 0.02), (-1.1, -1.69, top + 0.155), m["screen"], 0.004, rotation=(rad(20), 0, 0))
+        cubes("desk-keys", [((-0.86 + k * 0.045, -1.71 + row * 0.045, top + 0.148), (0.03, 0.03, 0.012)) for k in range(4) for row in range(2)],
+              m["casing"])
+        box("deck-stripe", (1.2, 0.05, 0.02), (-0.1, -1.775, top + 0.012), m["hazard"], 0.004)
+        cubes("unit-tags", [((sx * 0.95 + 0.02, sy * 0.95 - 0.647, top + 0.14 + k * 0.14), (0.07, 0.03, 0.035))
+                            for sx in (-1, 1) for sy in (-1, 1) for k in range(3)], m["white"])
+
     # ---------------------------------------------------------------- storage interface (1x1)
     def build_interface(m):
         """A terminal: a bolted pedestal with a tilted screen, a keyboard and an aerial."""
@@ -1191,6 +1574,16 @@ if bpy:
         sphere("aerial-tip", 0.03, (0.28, 0.28, 0.99), m["led1"])
         cable("lead", (-0.2, 0.3, 0.3), (-0.34, 0.34, 0.14), m["rubber"], 0.02, 0.018)
 
+
+        cubes("key-caps", [((-0.2 + k * 0.08, -0.377, 0.429), (0.05, 0.03, 0.02)) for k in range(6)], m["black"])
+        cubes("base-lights", [((0.24, -0.405, 0.08), (0.05, 0.02, 0.04))], m["led2"])
+        cubes("base-lights", [((0.32, -0.405, 0.08), (0.05, 0.02, 0.04))], m["led3"])
+        box("card-slot", (0.22, 0.02, 0.025), (-0.18, -0.405, 0.08), m["black"], 0)
+        rod("aerial", (0.2, 0.3, 0.5), (0.2, 0.3, 0.78), 0.01, m["steel"], 6)
+        cylinder("dish", 0.06, 0.015, (0.2, 0.3, 0.79), m["white"], vertices=12, rotation=(rad(35), 0, 0))
+        for sx in (-1, 1):
+            rod("grip", (sx * 0.39, -0.2, 0.52), (sx * 0.39, 0.06, 0.7), 0.014, m["steel"], 6)
+
     # ---------------------------------------------------------------- disk drive (1x1)
     def build_disk_drive(m):
         """A rack cabinet with four disk bays, each with a handle and status lights, and a vented top."""
@@ -1208,6 +1601,15 @@ if bpy:
         bolts("top-bolts", [(sx * 0.33, sy * 0.3, 0.925) for sx in (-1, 1) for sy in (-1, 1)], m["steel"], 0.022, 0.02)
         bolts("front-bolts", [(sx * 0.35, -0.365, 0.1 + sz * 0.78) for sx in (-1, 1) for sz in (0, 1)], m["steel"], 0.016, 0.02, axis=1)
 
+
+        box("disk", (0.56, 0.1, 0.09), (-0.04, -0.4, 0.58), m["steel"], 0.01)
+        box("disk-label", (0.2, 0.02, 0.05), (-0.14, -0.452, 0.58), m["white"], 0)
+        cubes("bay-activity", [((0.25, -0.375, 0.23 + k * 0.19), (0.04, 0.03, 0.04)) for k in range(4)], m["led3"])
+        box("label-strip", (0.3, 0.02, 0.04), (-0.12, -0.365, 0.885), m["white"], 0)
+        for sx in (-1, 1):
+            rod("handle", (sx * 0.4, -0.2, 0.55), (sx * 0.4, 0.2, 0.55), 0.014, m["steel"], 6)
+        cable("lead", (0.2, 0.37, 0.3), (0.34, 0.41, 0.0), m["rubber"], 0.02, 0.018)
+
     # ---------------------------------------------------------------- importer / exporter (1x1, four facings)
     def build_port(m, outward):
         """A low bolted block with a ribbed nozzle on the side it faces (+Y here); chevrons show the flow."""
@@ -1224,6 +1626,12 @@ if bpy:
                 angle = rad(45) * sx * (-1 if outward else 1)
                 box("chevron", (0.26, 0.07, 0.04), (sx * 0.085, y + 0.04, 0.31), m["accent"], 0.01, rotation=(0, 0, angle))
         box("status", (0.08, 0.08, 0.03), (0.26, -0.3, 0.3), m["led1"], 0.008)
+
+
+        bolts("flange-bolts", [(sx * 0.16, 0.535, 0.14 + sz * 0.09) for sx in (-1, 1) for sz in (-1, 1)], m["steel"], 0.018, 0.015, axis=1)
+        box("nozzle-band", (0.36, 0.035, 0.22), (0, 0.3, 0.14), m["hazard-plain"], 0.006)
+        box("status", (0.08, 0.08, 0.03), (0.26, -0.18, 0.3), m["led2"], 0.008)
+        rod("grip", (-0.34, -0.32, 0.31), (-0.34, 0.2, 0.31), 0.014, m["steel"], 6)
 
     BUILDERS = {"farm": build_farm, "controller": build_controller, "interface": build_interface,
                 "disk-drive": build_disk_drive, "importer": lambda m: build_port(m, False),
@@ -1329,6 +1737,13 @@ if bpy:
             "fluid": material("fluid", (0.012, 0.03, 0.035), 0.0, 0.08),
             "water": water_material(),
             "accent": accent("accent", (0.5, 0.5, 0.5)),
+            "oil": material("oil", (0.012, 0.01, 0.008), 0.0, 0.08),
+            "white": worn(material("white", (0.68, 0.68, 0.65), 0.0, 0.55), grime=0.35, rust=0.15, chips=0.3),
+            "foam": material("foam", (0.8, 0.86, 0.88), 0.0, 0.9),
+            "spray": material("spray", (0.75, 0.9, 0.95), 0.0, 0.2),
+            "sack": worn(material("sack", (0.4, 0.31, 0.19), 0.0, 0.95), 40, grime=0.4, rust=0.0, chips=0.0),
+            # sparks are invisible in the body render and only show in the glow sheet
+            "spark": material("spark", (0, 0, 0), 0.0, 0.5),
             "wood": worn(material("wood", (0.3, 0.18, 0.09), 0.0, 0.75), 20, grime=0.5, rust=0.0, chips=0.25, chip_color=(0.5, 0.36, 0.2)),
             "soil": worn(material("soil", (0.085, 0.052, 0.033), 0.0, 0.95), 50, grime=0.5, rust=0.0, chips=0.0),
             "leaf": worn(material("leaf", (0.055, 0.17, 0.04), 0.0, 0.6), 40, grime=0.2, rust=0.0, chips=0.0),
@@ -1339,6 +1754,8 @@ if bpy:
         }
         for index in (1, 2, 3):
             m[f"led{index}"] = material(f"led{index}", tuple(0.05 + 0.2 * c for c in led), 0.0, 0.35, emission=led, strength=0.1)
+        m["spray"].node_tree.nodes["Principled BSDF"].inputs["Alpha"].default_value = 0.16
+        m["spark"].node_tree.nodes["Principled BSDF"].inputs["Alpha"].default_value = 0.0
         BUILDERS[name](m)
         machine_objects = [o for o in scene.objects if o.type in ("MESH", "CURVE")]
 
@@ -1402,6 +1819,7 @@ if bpy:
             "hot": hot_lit(hot) if hot else m["hot"],
             "screen": material("screen-lit", (0, 0, 0), 0.0, 0.5, emission=screen, strength=1.3),
             "lamp": material("lamp-lit", (0, 0, 0), 0.0, 0.5, emission=(1.0, 0.82, 0.5), strength=5.0),
+            "spark": material("spark-lit", (0, 0, 0), 0.0, 0.5, emission=hot or (1, 1, 1), strength=9.0),
             "led1": led_lit("led1-lit", led, lambda f: True),
             "led2": led_lit("led2-lit", led, lambda f: (f // 4) % 2 == 0),
             "led3": led_lit("led3-lit", (1.0, 0.55, 0.1), lambda f: f % 16 < 10),
