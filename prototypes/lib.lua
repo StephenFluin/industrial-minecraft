@@ -170,6 +170,7 @@ local rendered = require("graphics.entity.rendered.manifest")
 function lib.rendered(name, body_tint, mask_tint, glow)
   local info = rendered[name]
   local path = "__industrial-minecraft__/graphics/entity/rendered/" .. name
+  local animated = info.frame_count > 1
   return
   {
     layers =
@@ -180,7 +181,7 @@ function lib.rendered(name, body_tint, mask_tint, glow)
         height = info.shadow_height,
         shift = info.shadow_shift,
         scale = 0.5,
-        repeat_count = info.frame_count,
+        repeat_count = animated and info.frame_count or nil,
         draw_as_shadow = true
       },
       {
@@ -189,8 +190,8 @@ function lib.rendered(name, body_tint, mask_tint, glow)
         height = info.height,
         shift = info.shift,
         scale = 0.5,
-        frame_count = info.frame_count,
-        line_length = info.line_length,
+        frame_count = animated and info.frame_count or nil,
+        line_length = animated and info.line_length or nil,
         tint = body_tint,
         imf_body = true
       },
@@ -200,13 +201,63 @@ function lib.rendered(name, body_tint, mask_tint, glow)
         height = info.height,
         shift = info.shift,
         scale = 0.5,
-        repeat_count = info.frame_count,
+        repeat_count = animated and info.frame_count or nil,
         tint = mask_tint,
         draw_as_glow = glow or nil,
         imf_mask = true
       }
     }
   }
+end
+
+-- Four-facing sheets (body and tinted mask) for a rendered 1x1 machine that rotates.
+function lib.rendered_4way(name, mask_tint, glow)
+  local info = rendered[name]
+  local path = "__industrial-minecraft__/graphics/entity/rendered/" .. name
+  local function sheet(suffix, extra)
+    local s = {filename = path .. suffix .. ".png", width = info.width, height = info.height, shift = info.shift, scale = 0.5, frames = 4}
+    for k, v in pairs(extra or {}) do s[k] = v end
+    return s
+  end
+  return {sheets = {sheet(""), sheet("-mask", {tint = mask_tint, draw_as_glow = glow or nil})}}
+end
+
+-- Whole graphics set for a rendered crafting machine: the animation plus, where the model has
+-- glowing parts, a glow that fades in while it works.
+function lib.rendered_set(name, body_tint, mask_tint, glow)
+  local info = rendered[name]
+  local set = {animation = lib.rendered(name, body_tint, mask_tint, glow)}
+  if info.glow then
+    set.working_visualisations =
+    {
+      {
+        fadeout = true,
+        animation =
+        {
+          filename = "__industrial-minecraft__/graphics/entity/rendered/" .. name .. "-glow.png",
+          width = info.width,
+          height = info.height,
+          shift = info.shift,
+          scale = 0.5,
+          draw_as_glow = true
+        }
+      }
+    }
+  end
+  return set
+end
+
+-- Rendered machines have one sprite for every rotation, so give fluid connections the
+-- assembling machine's pipe stubs and covers.
+function lib.add_pipes(entity)
+  local template = data.raw["assembling-machine"]["assembling-machine-2"].fluid_boxes[1]
+  for _, fluid_box in pairs(entity.fluid_boxes or {}) do
+    if type(fluid_box) == "table" then
+      fluid_box.pipe_picture = fluid_box.pipe_picture or table.deepcopy(template.pipe_picture)
+      fluid_box.pipe_covers = fluid_box.pipe_covers or table.deepcopy(template.pipe_covers)
+      fluid_box.secondary_draw_orders = fluid_box.secondary_draw_orders or {north = -1}
+    end
+  end
 end
 
 function lib.rendered_icons(name, body_tint, mask_tint)

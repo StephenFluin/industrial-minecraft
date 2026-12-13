@@ -5,7 +5,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-EXCLUDE = {".git", "dist", "tools", "docs", ".gitignore", "__pycache__"}
+EXCLUDE = {".git", "dist", "tools", "docs", "models", ".gitignore", "__pycache__"}
 
 
 def main():

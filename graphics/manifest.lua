@@ -26,60 +26,6 @@ return
       ["solar-panel.png"] = {mask = true},
     }
   },
-  ["am1"] =
-  {
-    src = "__base__/graphics/entity/assembling-machine-1/",
-    files =
-    {
-      ["assembling-machine-1-anim.png"] = {mask = true},
-      ["assembling-machine-1-base.png"] = {mask = true},
-    }
-  },
-  ["am2"] =
-  {
-    src = "__base__/graphics/entity/assembling-machine-2/",
-    files =
-    {
-      ["assembling-machine-2-anim.png"] = {mask = true},
-      ["assembling-machine-2-base.png"] = {mask = true},
-    }
-  },
-  ["am3"] =
-  {
-    src = "__base__/graphics/entity/assembling-machine-3/",
-    files =
-    {
-      ["assembling-machine-3-anim.png"] = {mask = true},
-      ["assembling-machine-3-base.png"] = {mask = true},
-    }
-  },
-  ["furnace"] =
-  {
-    src = "__base__/graphics/entity/electric-furnace/",
-    files =
-    {
-      ["electric-furnace.png"] = {mask = true},
-    }
-  },
-  ["chem"] =
-  {
-    src = "__base__/graphics/entity/chemical-plant/",
-    files =
-    {
-      ["chemical-plant-east-anim-1.png"] = {mask = true},
-      ["chemical-plant-east-anim-2.png"] = {mask = true},
-      ["chemical-plant-east-base.png"] = {mask = true},
-      ["chemical-plant-north-anim-1.png"] = {mask = true},
-      ["chemical-plant-north-anim-2.png"] = {mask = true},
-      ["chemical-plant-north-base.png"] = {mask = true},
-      ["chemical-plant-south-anim-1.png"] = {mask = true},
-      ["chemical-plant-south-anim-2.png"] = {mask = true},
-      ["chemical-plant-south-base.png"] = {mask = true},
-      ["chemical-plant-west-anim-1.png"] = {mask = true},
-      ["chemical-plant-west-anim-2.png"] = {mask = true},
-      ["chemical-plant-west-base.png"] = {mask = true},
-    }
-  },
   ["drill"] =
   {
     src = "__base__/graphics/entity/electric-mining-drill/",
@@ -126,23 +72,6 @@ return
     {
       ["reactor-pipes.png"] = {mask = true},
       ["reactor.png"] = {mask = true},
-    }
-  },
-  ["roboport"] =
-  {
-    src = "__base__/graphics/entity/roboport/",
-    files =
-    {
-      ["roboport-base-animation.png"] = {mask = true},
-      ["roboport-base.png"] = {mask = true},
-    }
-  },
-  ["linked-chest"] =
-  {
-    src = "__base__/graphics/entity/linked-chest/",
-    files =
-    {
-      ["linked-chest.png"] = {mask = true},
     }
   },
   ["lava-vent"] =

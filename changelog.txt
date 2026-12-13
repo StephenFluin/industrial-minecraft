@@ -1,4 +1,12 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.8.0
+Date: 2026-12-13
+  Graphics:
+    - Machines are now rendered from 3D models instead of recoloured base-game sprites: macerator and crushers, electric furnace and smelters, metallurgic infuser, ore washer, injection chamber, dissolution chamber and crystallizer. Each has its own shape and moving part.
+    - The essence farm is a raised planter with a sprinkler, and the storage network looks like a small data centre: server-rack controller, terminal interface, rack disk drive, and importer and exporter blocks.
+    - Crushers are lower than in 0.7.1 and all models have rougher, grimier surfaces.
+    - Glowing parts (molten metal, crystals, crop buds) light up while a machine works.
+---------------------------------------------------------------------------------------------------
 Version: 0.7.1
 Date: 2026-12-13
   Graphics:

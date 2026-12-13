@@ -34,26 +34,16 @@ SETS = {
     "engine": ("steam-engine", "paint", (0.16, 0.36), None),
     "cell": ("accumulator", "paint", (0.16, 0.36), r"^accumulator\.png$"),
     "solar": ("solar-panel", "frame", (0.18, 0.35), r"^solar-panel\.png$"),
-    "am1": ("assembling-machine-1", "paint", (0.50, 0.66), r"-(anim|base)\.png$"),
-    "am2": ("assembling-machine-2", "paint", (0.50, 0.66), r"-(anim|base)\.png$"),
-    "am3": ("assembling-machine-3", "paint", (0.50, 0.66), r"-(anim|base)\.png$"),
-    "furnace": ("electric-furnace", "paint", (0.16, 0.36), r"^electric-furnace\.png$"),
-    "chem": ("chemical-plant", "paint", (0.32, 0.52), r"-(base|anim-1|anim-2)\.png$"),
     "drill": ("electric-mining-drill", "paint", (0.16, 0.36),
               r"^electric-mining-drill(-[NESW](-front|-output|-wet|-wet-front)?|-horizontal(-front)?)?\.png$"),
     "pumpjack": ("pumpjack", "paint", (0.16, 0.36), None),
     "reactor": ("nuclear-reactor", "paint", (0.16, 0.36), r"^reactor(-pipes)?\.png$"),
-    "roboport": ("roboport", "paint", (0.16, 0.36), r"^roboport-base(-animation)?\.png$"),
-    "linked-chest": ("linked-chest", "all", (0, 0), r"^linked-chest\.png$"),
     "lava-vent": ("crude-oil", "lava", (0, 0), r"^crude-oil(-animation)?\.png$"),
 }
 
 # set -> base icon file, reworked the same way so item icons match the machines
 ICON_SETS = {
-    "engine": "steam-engine", "cell": "accumulator", "solar": "solar-panel", "am1": "assembling-machine-1",
-    "am2": "assembling-machine-2", "am3": "assembling-machine-3", "furnace": "electric-furnace", "chem": "chemical-plant",
-    "drill": "electric-mining-drill", "pumpjack": "pumpjack", "reactor": "nuclear-reactor", "roboport": "roboport",
-    "linked-chest": "linked-chest-icon", "lava-vent": "crude-oil-resource",
+    "engine": "steam-engine", "cell": "accumulator", "solar": "solar-panel", "drill": "electric-mining-drill", "pumpjack": "pumpjack", "reactor": "nuclear-reactor", "lava-vent": "crude-oil-resource",
 }
 
 LAVA_RAMP = [(0.0, (20, 4, 2)), (0.25, (110, 18, 6)), (0.5, (225, 70, 12)), (0.75, (255, 160, 40)), (1.0, (255, 240, 170))]

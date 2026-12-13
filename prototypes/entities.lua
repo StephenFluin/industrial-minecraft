@@ -102,7 +102,7 @@ do
   e.fluid_boxes_off_when_no_fluid_recipe = nil
   e.ingredient_count = nil
   -- Rendered from a 3D model: an open hopper with two toothed rollers.
-  e.graphics_set = {animation = lib.rendered("crusher", M.iron, A.steel)}
+  e.graphics_set = lib.rendered_set("crusher", M.iron, A.steel)
   new[#new + 1] = e
   new[#new + 1] = machine_item("imf-macerator", "imf-machines", "a[macerator]", icons)
 end
@@ -111,7 +111,7 @@ end
 -- Basic electric furnace: stone-furnace speed, no fuel.
 ---------------------------------------------------------------------------
 do
-  local icons = lib.skin_icons("furnace", M.iron, A.copper)
+  local icons = lib.rendered_icons("smelter", M.iron, A.copper)
   local e = lib.derive("furnace", "electric-furnace", "imf-electric-furnace", icons)
   e.crafting_speed = 1
   e.energy_usage = "90kW"
@@ -119,7 +119,7 @@ do
   e.energy_source = {type = "electric", usage_priority = "secondary-input", emissions_per_minute = {pollution = 0.5}}
   e.fast_replaceable_group = "furnace"
   e.next_upgrade = nil
-  lib.reskin(e.graphics_set, "furnace", M.iron, A.copper)
+  e.graphics_set = lib.rendered_set("smelter", M.iron, A.copper)
   new[#new + 1] = e
   new[#new + 1] = machine_item("imf-electric-furnace", "imf-machines", "b[electric-furnace]", icons)
 end
@@ -128,7 +128,7 @@ end
 -- Ore washer: 3x ore processing with water.
 ---------------------------------------------------------------------------
 do
-  local icons = lib.skin_icons("chem", M.mek, A.water)
+  local icons = lib.rendered_icons("washer", M.mek, A.water)
   local e = lib.derive("assembling-machine", "chemical-plant", "imf-ore-washer", icons)
   e.crafting_categories = {"imf-washing"}
   e.crafting_speed = 1
@@ -136,7 +136,8 @@ do
   e.module_slots = 2
   e.allowed_effects = {"consumption", "speed", "productivity", "pollution", "quality"}
   e.energy_source = {type = "electric", usage_priority = "secondary-input", emissions_per_minute = {pollution = 3}}
-  lib.reskin(e.graphics_set, "chem", M.mek, A.water)
+  e.graphics_set = lib.rendered_set("washer", M.mek, A.water)
+  lib.add_pipes(e)
   new[#new + 1] = e
   new[#new + 1] = machine_item("imf-ore-washer", "imf-machines", "c[ore-washer]", icons)
 end

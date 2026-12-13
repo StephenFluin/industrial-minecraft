@@ -119,10 +119,9 @@ for index, metal in ipairs({"iron", "copper"}) do
     {allow_productivity = true, order = "d[shard]-" .. index .. "-b"})
 end
 
-local function chem_machine(base, name, order, tint, category, energy)
-  -- Mekanism look: a pale casing with one bright accent colour per machine.
-  local set = ({["chemical-plant"] = "chem", ["assembling-machine-2"] = "am2", ["assembling-machine-3"] = "am3"})[base]
-  local icons = set and lib.skin_icons(set, lib.material.mek, tint) or lib.tinted_icon("__base__/graphics/icons/" .. base .. ".png", tint)
+local function chem_machine(base, name, order, tint, category, energy, model)
+  -- Mekanism look: a pale casing with one bright accent colour per machine, rendered from a 3D model.
+  local icons = lib.rendered_icons(model, lib.material.mek, tint)
   local e = lib.derive("assembling-machine", base, name, icons)
   e.crafting_categories = {category}
   e.crafting_speed = 1
@@ -130,19 +129,16 @@ local function chem_machine(base, name, order, tint, category, energy)
   e.module_slots = 2
   e.allowed_effects = {"consumption", "speed", "productivity", "pollution", "quality"}
   e.energy_source = {type = "electric", usage_priority = "secondary-input", emissions_per_minute = {pollution = 4}}
-  if set then
-    lib.reskin(e.graphics_set, set, lib.material.mek, tint)
-  else
-    lib.tint_graphics(e.graphics_set, tint)
-  end
+  e.graphics_set = lib.rendered_set(model, lib.material.mek, tint)
+  lib.add_pipes(e)
   new[#new + 1] = e
   new[#new + 1] = machine_item(name, order, icons)
 end
 
-chem_machine("assembling-machine-3", "imf-metallurgic-infuser", "x[infuser]", {r = 1.0, g = 0.8, b = 0.45}, "imf-infusing", "120kW")
-chem_machine("chemical-plant", "imf-injection-chamber", "y[ore]-a", {r = 0.85, g = 1.0, b = 0.35}, "imf-injecting", "250kW")
-chem_machine("oil-refinery", "imf-dissolution-chamber", "y[ore]-b", {r = 1.0, g = 0.6, b = 0.9}, "imf-dissolving", "500kW")
-chem_machine("assembling-machine-2", "imf-crystallizer", "y[ore]-c", {r = 0.5, g = 1.0, b = 0.95}, "imf-crystallizing", "150kW")
+chem_machine("assembling-machine-3", "imf-metallurgic-infuser", "x[infuser]", {r = 1.0, g = 0.8, b = 0.45}, "imf-infusing", "120kW", "infuser")
+chem_machine("chemical-plant", "imf-injection-chamber", "y[ore]-a", {r = 0.85, g = 1.0, b = 0.35}, "imf-injecting", "250kW", "injector")
+chem_machine("oil-refinery", "imf-dissolution-chamber", "y[ore]-b", {r = 1.0, g = 0.6, b = 0.9}, "imf-dissolving", "500kW", "dissolver")
+chem_machine("assembling-machine-2", "imf-crystallizer", "y[ore]-c", {r = 0.5, g = 1.0, b = 0.95}, "imf-crystallizing", "150kW", "crystallizer")
 
 new[#new + 1] = recipe("imf-injection-chamber", nil, 5,
   {i("imf-ore-washer", 1), i("imf-infused-alloy", 4), i("imf-advanced-control-circuit", 2), i("steel-plate", 5)}, {i("imf-injection-chamber", 1)})
@@ -180,7 +176,7 @@ local kinds =
 {
   {id = "crusher", start = "imf-macerator", group = "imf-macerator", rendered = "crusher",
     effects = {"consumption", "speed", "productivity", "pollution", "quality"}},
-  {id = "smelter", start = "imf-electric-furnace", group = "furnace", set = "furnace"}
+  {id = "smelter", start = "imf-electric-furnace", group = "furnace", rendered = "smelter"}
 }
 
 for _, kind in ipairs(kinds) do
@@ -188,8 +184,7 @@ for _, kind in ipairs(kinds) do
   data.raw.furnace[kind.start].fast_replaceable_group = kind.group
   for index, tier in ipairs(tiers) do
     local name = "imf-" .. tier.id .. "-" .. kind.id
-    local icons = kind.rendered and lib.rendered_icons(kind.rendered, lib.material.mek, tier.tint)
-      or lib.skin_icons(kind.set, lib.material.mek, tier.tint)
+    local icons = lib.rendered_icons(kind.rendered, lib.material.mek, tier.tint)
     local e = lib.derive("furnace", kind.start, name, icons)
     e.crafting_speed = tier.speed
     e.energy_usage = tier[kind.id]

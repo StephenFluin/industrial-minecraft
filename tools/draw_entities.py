@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Original entity art: energizing orb, essence farm, storage drives and flux blocks.
+"""Hand-drawn entity art: energizing orb and flux blocks, plus storage disk icons.
 
 Each entity gets a body sheet, a white "-mask" sheet for the parts that are tinted (and usually
 glow) in Lua, a shadow, and icons baked from the same drawing.
@@ -119,29 +119,6 @@ def flux_block(name, kind, tint):
 
 
 # --------------------------------------------------------------------------
-# Storage drive: a grey cabinet with disk bays and status LEDs (Refined Storage)
-# --------------------------------------------------------------------------
-def storage_drive(tiers):
-    w, h = 80, 96
-    body, mask = new(w, h), new(w, h)
-    d, m = ImageDraw.Draw(body), ImageDraw.Draw(mask)
-    x, y, bw, th, fh = 10, 8, 60, 40, 40
-    block(d, x, y, bw, th, fh, (74, 78, 88), r=4)
-    d.rectangle(S(x + 8, y + 8, x + bw - 8, y + th - 8), fill=(52, 55, 64, 255), outline=(110, 115, 128, 255), width=SS)
-    white = (255, 255, 255, 255)
-    for k in range(4):                    # vent slits on top
-        d.line(S(x + 14, y + 13 + k * 5, x + bw - 14, y + 13 + k * 5), fill=(30, 32, 38, 255), width=SS)
-    for k in range(4):                    # disk bays on the front
-        by = y + th + 5 + k * 8
-        d.rectangle(S(x + 6, by, x + bw - 14, by + 5), fill=(24, 26, 32, 255), outline=(100, 104, 116, 255), width=SS)
-        m.ellipse(S(x + bw - 11, by, x + bw - 6, by + 5), fill=white)
-    m.rectangle(S(x + 8, y + 3, x + bw - 8, y + 5), fill=white)   # light bar along the top edge
-    save_pair("storage-drive", body, mask)
-    for tier, tint in tiers.items():
-        bake_icon(f"storage-drive-{tier}", body, mask, tint)
-
-
-# --------------------------------------------------------------------------
 # Energizing orb: a glass sphere held over a dark pedestal (Powah)
 # --------------------------------------------------------------------------
 def energizing_orb():
@@ -208,66 +185,7 @@ def energizing_orb():
 
 
 # --------------------------------------------------------------------------
-# Essence farm: a raised wooden planter of glowing crops (Mystical Agriculture)
-# --------------------------------------------------------------------------
-def essence_farm():
-    rng = random.Random(4)
-    w, h = 224, 224
-    body, mask = new(w, h), new(w, h)
-    d, m = ImageDraw.Draw(body), ImageDraw.Draw(mask)
-    wood = (150, 108, 66)
-    x, y, bw, th, fh = 16, 20, 192, 148, 40
-    block(d, x, y, bw, th, fh, wood, r=5)
-    for k in range(1, 8):                                  # planks on the front
-        px = x + k * bw / 8
-        d.line(S(px, y + th + 2, px, y + th + fh - 2), fill=shade(wood, 0.36), width=SS)
-    d.line(S(x + 3, y + th + fh / 2, x + bw - 3, y + th + fh / 2), fill=shade(wood, 0.4), width=SS)
-    # soil
-    sx0, sy0, sx1, sy1 = x + 14, y + 12, x + bw - 14, y + th - 12
-    d.rectangle(S(sx0, sy0, sx1, sy1), fill=(62, 42, 30, 255), outline=shade(wood, 0.5), width=2 * SS)
-    for _ in range(500):
-        px, py = rng.uniform(sx0 + 2, sx1 - 2), rng.uniform(sy0 + 2, sy1 - 2)
-        c = rng.choice([(78, 54, 38), (50, 34, 24), (90, 64, 44)])
-        d.ellipse(S(px - 1.5, py - 1, px + 1.5, py + 1), fill=c + (255,))
-    rows, cols = 4, 6
-    for r_ in range(rows):
-        ry = sy0 + 20 + r_ * (sy1 - sy0 - 26) / (rows - 1)
-        d.line(S(sx0 + 4, ry + 5, sx1 - 4, ry + 5), fill=(40, 26, 18, 255), width=2 * SS)   # furrow
-        for c_ in range(cols):
-            px = sx0 + 16 + c_ * (sx1 - sx0 - 32) / (cols - 1) + rng.uniform(-2, 2)
-            height = rng.uniform(15, 21)
-            green = rng.choice([(70, 150, 60), (90, 170, 70), (60, 135, 55)])
-            d.line(S(px, ry + 4, px, ry + 4 - height), fill=shade(green, 0.7), width=2 * SS)
-            for side in (-1, 1):
-                ly = ry + 4 - height * rng.uniform(0.35, 0.7)
-                d.polygon(S(px, ly, px + side * 9, ly - 5, px + side * 5, ly + 3), fill=shade(green, 1.0 + 0.15 * side))
-            # essence bud at the tip (tinted and glowing)
-            ty = ry + 4 - height
-            d.ellipse(S(px - 4, ty - 4, px + 4, ty + 4), fill=shade(green, 0.5))
-            m.ellipse(S(px - 3.2, ty - 3.2, px + 3.2, ty + 3.2), fill=(255, 255, 255, 255))
-    save_pair("essence-farm", body, mask)
-    shadow("essence-farm", 288, 224, (16, 60, 208, 208))
-
-    frames, colsn = 16, 8
-    sheet = Image.new("RGBA", (w * colsn, h * 2), (0, 0, 0, 0))
-    motes = [(rng.uniform(sx0 + 8, sx1 - 8), rng.uniform(sy0 + 10, sy1 - 4), rng.uniform(0, 1), rng.uniform(1.5, 3))
-             for _ in range(26)]
-    for f in range(frames):
-        img = new(w, h)
-        e = ImageDraw.Draw(img)
-        for px, py, phase, size in motes:
-            t = (f / frames + phase) % 1.0
-            a = int(255 * math.sin(math.pi * t))
-            yy = py - 34 * t
-            e.ellipse(S(px - size, yy - size, px + size, yy + size), fill=(255, 255, 255, a))
-        img = Image.alpha_composite(img.filter(ImageFilter.GaussianBlur(1.5 * SS)), img)
-        sheet.paste(down(img), ((f % colsn) * w, (f // colsn) * h))
-    sheet.save(ENTITY / "essence-farm-working.png")
-    bake_icon("essence-farm", body, mask, (190, 255, 120))
-
-
-# --------------------------------------------------------------------------
-# Storage disks (items) and the importer / exporter (four directions each)
+# Storage disks (items)
 # --------------------------------------------------------------------------
 def storage_disk(tier, tint):
     img = new(64, 64)
@@ -283,49 +201,15 @@ def storage_disk(tier, tint):
     down(img).save(ICONS / f"storage-disk-{tier}.png")
 
 
-def storage_port(name, outward, tint):
-    """Top-down block with a nozzle on the facing side; the arrow shows which way items move."""
-    w = 80
-    body, mask = new(w, w), new(w, w)
-    d, m = ImageDraw.Draw(body), ImageDraw.Draw(mask)
-    metal = (60, 64, 76)
-    d.rectangle(S(30, 2, 50, 16), fill=shade(metal, 0.7), outline=shade(metal, 1.4), width=SS)      # nozzle (north)
-    d.rectangle(S(26, 0, 54, 5), fill=shade(metal, 1.2), outline=shade(metal, 1.7), width=SS)
-    d.rounded_rectangle(S(10, 14, 70, 72), radius=6 * SS, fill=shade(metal, 1.0), outline=shade(metal, 1.6), width=SS)
-    d.rounded_rectangle(S(18, 22, 62, 64), radius=4 * SS, fill=(20, 22, 28, 255), outline=shade(metal, 0.6), width=SS)
-    white = (255, 255, 255, 255)
-    for k in range(2):
-        y = 34 + k * 14
-        if outward:
-            m.line(S(28, y + 8, 40, y - 2, 52, y + 8), fill=white, width=4 * SS, joint="curve")
-        else:
-            m.line(S(28, y - 2, 40, y + 8, 52, y - 2), fill=white, width=4 * SS, joint="curve")
-    m.rectangle(S(34, 7, 46, 11), fill=white)
-    body4, mask4 = Image.new("RGBA", (w * 4, w)), Image.new("RGBA", (w * 4, w))
-    for index, angle in enumerate((180, 90, 0, -90)):      # inserter platform order: the nozzle is on the side the entity faces
-        body4.paste(down(body.rotate(angle)), (index * w, 0))
-        mask4.paste(down(mask.rotate(angle)), (index * w, 0))
-    body4.save(ENTITY / f"{name}.png")
-    mask4.save(ENTITY / f"{name}-mask.png")
-    bake_icon(name, body, mask, tint)
-
-
 def main():
     ENTITY.mkdir(parents=True, exist_ok=True)
     flux_block("flux-plug", "plug", (255, 110, 110))
     flux_block("flux-point", "point", (110, 255, 140))
     flux_block("flux-storage", "storage", (190, 110, 255))
     shadow("flux-block", 224, 176, (18, 60, 142, 162))
-    storage_drive({"1k": (215, 225, 245), "4k": (110, 230, 140), "16k": (100, 180, 255), "64k": (205, 130, 255)})
-    shadow("storage-drive", 128, 96, (10, 34, 70, 88))
-    bake_icon("disk-drive", *[Image.open(ENTITY / f).resize((80 * SS, 96 * SS)) for f in ("storage-drive.png", "storage-drive-mask.png")],
-              (77, 217, 255))
     for tier, tint in {"1k": (215, 225, 245), "4k": (110, 230, 140), "16k": (100, 180, 255), "64k": (205, 130, 255)}.items():
         storage_disk(tier, tint)
-    storage_port("storage-importer", False, (90, 170, 255))
-    storage_port("storage-exporter", True, (255, 160, 60))
     energizing_orb()
-    essence_farm()
 
 
 if __name__ == "__main__":
