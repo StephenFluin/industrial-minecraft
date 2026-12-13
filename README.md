@@ -78,11 +78,13 @@ the vanilla reactor's neighbour bonus.
    slots the network holds; with no disks the network is online but holds nothing.
 3. Place a **Storage interface** and open it: that is the network's inventory. Every interface on the surface opens
    the same inventory, and inserters can use an interface like a chest.
-4. Optional automation. Both are rotated to face a machine or chest and open like a constant combinator:
-   - **Storage importer**: pulls the output of what it faces into the network. Leave it empty to import everything, or
-     pick item signals to import only those.
-   - **Storage exporter**: pushes items from the network into what it faces. Pick item signals; each signal's number is
-     how many to keep stocked there.
+4. Optional automation. Both are rotated to face a machine or chest, need power (30 kW each) and have the same
+   controls as an inserter: five filter slots with whitelist or blacklist, and circuit or logistic conditions.
+   - **Storage importer**: pulls the output of what it faces into the network. With no filter it imports everything.
+   - **Storage exporter**: pushes the filtered items from the network into what it faces. It needs a filter. Machines
+     are kept supplied for two crafts; chests are filled until full, so cap a chest with a circuit condition.
+
+When the network is full nothing is lost: importers stop and the items stay where they are.
 
 ![Controller, disk drive, interfaces, importer and exporters](docs/storage-network.png)
 

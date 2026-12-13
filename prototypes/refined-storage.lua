@@ -173,22 +173,36 @@ end
 
 ---------------------------------------------------------------------------
 -- Importer and exporter: face a machine or chest and move items between it and the network.
--- They are constant combinators so the player gets rotation and an item-picker for free; the
--- script reads the chosen item signals as the filter (and, for exporters, the amount to keep stocked).
+-- They are inserters whose arm never moves (it reaches for its own tile), which gives the player
+-- the standard inserter controls: rotation, filter slots, power use and circuit conditions. The
+-- script does the actual transfer.
 ---------------------------------------------------------------------------
 local function port(name, order, tint, ingredients)
   local icons = {{icon = lib.icon(name:sub(5)), icon_size = 64}}
-  local e = lib.derive("constant-combinator", "constant-combinator", name, icons)
+  local e = lib.derive("inserter", "fast-inserter", name, icons)
   local function sheet(file, extra)
     local s = {filename = lib.custom(file), width = 80, height = 80, scale = 0.5, frames = 4}
     for k, v in pairs(extra or {}) do s[k] = v end
     return s
   end
-  e.sprites = {sheets = {sheet(name:sub(5)), sheet(name:sub(5) .. "-mask", {tint = tint, draw_as_glow = true})}}
-  e.activity_led_sprites = util.empty_sprite()
-  e.activity_led_light = nil
+  e.platform_picture = {sheets = {sheet(name:sub(5)), sheet(name:sub(5) .. "-mask", {tint = tint, draw_as_glow = true})}}
+  for _, key in ipairs({"hand_base_picture", "hand_closed_picture", "hand_open_picture", "hand_base_shadow",
+    "hand_closed_shadow", "hand_open_shadow"}) do
+    e[key] = util.empty_sprite()
+  end
+  e.pickup_position = {0, 0.2}
+  e.insert_position = {0, -0.2}
+  e.allow_custom_vectors = false
+  e.draw_inserter_arrow = false
+  e.draw_held_item = false
+  e.filter_count = 5
+  e.energy_per_movement = "1J"
+  e.energy_per_rotation = "1J"
+  e.energy_source = {type = "electric", usage_priority = "secondary-input", drain = shared.rs.port_kw .. "kW"}
   e.fast_replaceable_group = nil
+  e.next_upgrade = nil
   e.max_health = 150
+  e.working_sound = nil
   new[#new + 1] = e
   placeable(name, order, icons)
   recipe(name, nil, 2, ingredients)

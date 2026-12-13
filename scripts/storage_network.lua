@@ -57,22 +57,29 @@ local function status(entity, diode, key, parameter)
   entity.custom_status = {diode = diode, label = {key, parameter}}
 end
 
--- Item signals chosen on an importer or exporter: {{name, quality, count}, ...}
+-- The port's filter slots as a test: allowed(name, quality) -> boolean, plus whether any filter is set.
 local function read_filters(port)
-  local filters = {}
-  local behavior = port.get_control_behavior()
-  if not (behavior and behavior.enabled) then return filters end
-  for _, section in pairs(behavior.sections) do
-    if section.active then
-      for _, filter in pairs(section.filters) do
-        local value = filter.value
-        if value and value.name and (value.type or "item") == "item" then
-          filters[#filters + 1] = {name = value.name, quality = value.quality or "normal", count = filter.min or 0}
-        end
-      end
+  local list = {}
+  if port.use_filters then
+    for index = 1, port.filter_slot_count do
+      local filter = port.get_filter(index)
+      if filter and filter.name then list[#list + 1] = filter end
     end
   end
-  return filters
+  local blacklist = port.inserter_filter_mode == "blacklist"
+  local function allowed(name, quality)
+    for _, filter in ipairs(list) do
+      if filter.name == name and (not filter.quality or filter.quality == quality) then return not blacklist end
+    end
+    return blacklist or #list == 0
+  end
+  return allowed, #list > 0
+end
+
+-- Switched off by a circuit or logistic condition?
+local function disabled(port)
+  local behavior = port.get_control_behavior()
+  return behavior ~= nil and behavior.disabled
 end
 
 local function find_target(port)
@@ -104,17 +111,12 @@ end
 
 local function run_importer(port, target, network)
   local source = target.get_output_inventory()
-  local filters = read_filters(port)
-  local wanted
-  if #filters > 0 then
-    wanted = {}
-    for _, filter in ipairs(filters) do wanted[filter.name .. "/" .. filter.quality] = true end
-  end
+  local allowed = read_filters(port)
   local budget = PORT_ITEMS
   for _, item in pairs(source.get_contents()) do
     if budget <= 0 then break end
     local quality = item.quality or "normal"
-    if not wanted or wanted[item.name .. "/" .. quality] then
+    if allowed(item.name, quality) then
       local moved = store(network, {name = item.name, quality = quality, count = math.min(item.count, budget)})
       if moved > 0 then
         source.remove{name = item.name, quality = quality, count = moved}
@@ -124,19 +126,39 @@ local function run_importer(port, target, network)
   end
 end
 
-local function run_exporter(port, target, network, filters)
+local CHESTS = {container = true, ["logistic-container"] = true, ["cargo-wagon"] = true, car = true}
+
+-- How many of an item the target should hold: chests are filled, crafting machines get enough
+-- for two crafts (like an inserter), anything else is kept topped up with a small buffer.
+local function wanted_amounts(target)
+  if CHESTS[target.type] then return nil, math.huge end
+  local recipe = (target.type == "assembling-machine" or target.type == "furnace") and target.get_recipe()
+  if recipe then
+    local amounts = {}
+    for _, ingredient in pairs(recipe.ingredients) do
+      if ingredient.type == "item" then amounts[ingredient.name] = math.max(ingredient.amount * 2, 2) end
+    end
+    return amounts, 0
+  end
+  return nil, PORT_ITEMS
+end
+
+local function run_exporter(port, target, network, allowed)
+  local amounts, default = wanted_amounts(target)
   local budget = PORT_ITEMS
-  for _, filter in ipairs(filters) do
+  for _, item in pairs(network.get_contents()) do
     if budget <= 0 then break end
-    local id = {name = filter.name, quality = filter.quality}
-    local missing = math.max(1, filter.count) - target.get_item_count(id)
-    local available = network.get_item_count(id)
-    local count = math.min(missing, available, budget)
-    if count > 0 then
-      local moved = target.insert{name = filter.name, quality = filter.quality, count = count}
-      if moved > 0 then
-        network.remove{name = filter.name, quality = filter.quality, count = moved}
-        budget = budget - moved
+    local quality = item.quality or "normal"
+    local want = amounts and amounts[item.name] or default
+    if want > 0 and allowed(item.name, quality) then
+      local id = {name = item.name, quality = quality}
+      local count = math.min(item.count, budget, want == math.huge and budget or want - target.get_item_count(id))
+      if count > 0 then
+        local moved = target.insert{name = item.name, quality = quality, count = count}
+        if moved > 0 then
+          network.remove{name = item.name, quality = quality, count = moved}
+          budget = budget - moved
+        end
       end
     end
   end
@@ -181,8 +203,7 @@ function M.update()
           end
         end
       end
-      local kw = shared.rs.base_kw + #interfaces * shared.rs.interface_kw + #ports * shared.rs.port_kw
-        + slots * shared.rs.slot_kw
+      local kw = shared.rs.base_kw + #interfaces * shared.rs.interface_kw + slots * shared.rs.slot_kw
       controller.power_usage = kw * 1000 / 60
       local powered = controller.energy > 0
       if powered then
@@ -240,8 +261,12 @@ function M.update()
   for unit_number, port in pairs(rs.ports) do
     if not port.valid then
       rs.ports[unit_number] = nil
+    elseif port.energy <= 0 then
+      status(port, RED, "imf.rs-port-no-power")
     elseif not online[unit_number] then
       status(port, RED, "imf.rs-port-offline")
+    elseif disabled(port) then
+      status(port, YELLOW, "imf.rs-port-disabled")
     else
       local network = port.force.get_linked_inventory(INTERFACE, port.surface.index)
       local target = find_target(port)
@@ -253,11 +278,11 @@ function M.update()
         run_importer(port, target, network)
         status(port, GREEN, "imf.rs-port-working", target.localised_name)
       else
-        local filters = read_filters(port)
-        if #filters == 0 then
+        local allowed, has_filter = read_filters(port)
+        if not has_filter then
           status(port, YELLOW, "imf.rs-port-no-filter")
         else
-          run_exporter(port, target, network, filters)
+          run_exporter(port, target, network, allowed)
           status(port, GREEN, "imf.rs-port-working", target.localised_name)
         end
       end

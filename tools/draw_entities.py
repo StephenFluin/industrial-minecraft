@@ -302,7 +302,7 @@ def storage_port(name, outward, tint):
             m.line(S(28, y - 2, 40, y + 8, 52, y - 2), fill=white, width=4 * SS, joint="curve")
     m.rectangle(S(34, 7, 46, 11), fill=white)
     body4, mask4 = Image.new("RGBA", (w * 4, w)), Image.new("RGBA", (w * 4, w))
-    for index, angle in enumerate((0, -90, 180, 90)):      # north, east, south, west
+    for index, angle in enumerate((180, 90, 0, -90)):      # inserter platform order: the nozzle is on the side the entity faces
         body4.paste(down(body.rotate(angle)), (index * w, 0))
         mask4.paste(down(mask.rotate(angle)), (index * w, 0))
     body4.save(ENTITY / f"{name}.png")

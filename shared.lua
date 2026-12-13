@@ -8,7 +8,7 @@ return
     base_kw = 100,     -- controller idle draw
     interface_kw = 20, -- per connected interface
     slot_kw = 1,       -- per slot of disk capacity
-    port_kw = 30,      -- per connected importer or exporter
+    port_kw = 30,      -- drawn from the grid by each importer or exporter
     port_items = 12,   -- items an importer or exporter moves per half second
     drive_slots = 8,   -- disks a disk drive holds
     disks =

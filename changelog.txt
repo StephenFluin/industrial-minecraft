@@ -1,4 +1,12 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.7.0
+Date: 2026-12-13
+  Changes:
+    - Storage importers and exporters now have inserter controls: five filter slots with whitelist or blacklist, and circuit and logistic conditions.
+    - Importers and exporters draw their own 30 kW from the grid instead of adding to the controller's power use.
+    - Exporters no longer keep a set amount stocked. They supply machines for two crafts and fill chests until full.
+    - Placed importers and exporters are kept when updating, but their old item choices are cleared.
+---------------------------------------------------------------------------------------------------
 Version: 0.6.1
 Date: 2026-12-13
   Changes:
