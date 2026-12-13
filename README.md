@@ -86,7 +86,7 @@ the vanilla reactor's neighbour bonus.
 
 When the network is full nothing is lost: importers stop and the items stay where they are.
 
-![Controller, disk drive, interfaces, importer and exporters](docs/storage-network.png)
+![Controller, disk drive, interfaces, importer and exporters](docs/storage-and-farms.png)
 
 Hover a controller, interface, importer or exporter to see why it is not working (no power, out of range, no disks,
 nothing in front, no items chosen).
