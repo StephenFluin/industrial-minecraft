@@ -130,7 +130,6 @@ do
     }
   }
   e.icon_draw_specification = {shift = {0, -0.9}, scale = 0.8}
-  e.circuit_connector = nil
   new[#new + 1] = e
   new[#new + 1] = machine_item("imf-energizing-orb", "imf-powah-cells", "a[orb]", icons, 10)
   new[#new + 1] = recipe("imf-energizing-orb", nil, 5,

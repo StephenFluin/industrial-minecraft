@@ -29,10 +29,10 @@ circuits are made in the **Metallurgic infuser**.
 
 | Tier | Speed | Module slots | Alloy | Science |
 | --- | --- | --- | --- | --- |
-| Basic | 2× | 0 | Infused (iron plate + copper dust) | red, green |
-| Advanced | 3× | 1 | Infused | red, green |
-| Elite | 4× | 2 | Reinforced (infused + plastic) | + blue |
-| Ultimate | 6× | 3 | Atomic (reinforced + obsidian) | + blue |
+| Basic | 2× | 2 | Infused (iron plate + copper dust) | red, green |
+| Advanced | 3× | 3 | Infused | red, green |
+| Elite | 4× | 4 | Reinforced (infused + plastic) | + blue |
+| Ultimate | 6× | 6 | Atomic (reinforced + obsidian) | + blue |
 
 **Mekanism-style ore processing.** Each step adds a machine in front of the previous chain.
 

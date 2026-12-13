@@ -1,4 +1,10 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.6.1
+Date: 2026-12-13
+  Changes:
+    - Factory tiers have more module slots: 2, 3, 4 and 6 (were 0, 1, 2 and 3).
+    - The energizing orb and essence farm can be connected to circuit networks.
+---------------------------------------------------------------------------------------------------
 Version: 0.6.0
 Date: 2026-12-13
   Features:

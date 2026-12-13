@@ -88,6 +88,8 @@ do
     energy_usage = "100kW",
     energy_source = {type = "electric", usage_priority = "secondary-input", emissions_per_minute = {pollution = -2}},
     module_slots = 2,
+    circuit_connector = table.deepcopy(data.raw["assembling-machine"]["assembling-machine-2"].circuit_connector),
+    circuit_wire_max_distance = default_circuit_wire_max_distance,
     allowed_effects = {"consumption", "speed", "productivity", "pollution", "quality"},
     fluid_boxes = {water_box},
     graphics_set = {animation = animation, working_visualisations = {{fadeout = true, animation = working}}}
