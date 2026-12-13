@@ -90,7 +90,7 @@ do
       buffer_capacity = "2MJ",
       input_flow_limit = "10MW"
     },
-    animation = lib.rendered("controller", nil, RS_TINT, true),
+    animation = lib.rendered("controller", nil, RS_TINT, true, true),
     continuous_animation = true,
     radius_visualisation_specification =
     {
@@ -115,7 +115,7 @@ do
   e.gui_mode = "none"
   e.inventory_size = shared.rs.max_slots
   e.inventory_type = "with_bar"
-  e.picture = lib.rendered("interface", nil, RS_TINT, true)
+  e.picture = lib.rendered("interface", nil, RS_TINT, true, true)
   new[#new + 1] = e
   placeable("imf-storage-interface", "b", icons)
   recipe("imf-storage-interface", nil, 3, {i("iron-chest", 1), i("imf-quartz-enriched-iron", 4), i("imf-basic-processor", 1)})
@@ -132,7 +132,7 @@ do
   e.inventory_type = "normal"
   e.fast_replaceable_group = nil
   e.next_upgrade = nil
-  e.picture = lib.rendered("disk-drive", nil, RS_TINT, true)
+  e.picture = lib.rendered("disk-drive", nil, RS_TINT, true, true)
   new[#new + 1] = e
   placeable("imf-disk-drive", "c", icons)
   recipe("imf-disk-drive", nil, 3, {i("iron-chest", 1), i("imf-quartz-enriched-iron", 4), i("imf-basic-processor", 1)})

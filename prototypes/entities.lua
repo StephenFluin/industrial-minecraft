@@ -119,7 +119,8 @@ do
   e.energy_source = {type = "electric", usage_priority = "secondary-input", emissions_per_minute = {pollution = 0.5}}
   e.fast_replaceable_group = "furnace"
   e.next_upgrade = nil
-  e.graphics_set = lib.rendered_set("smelter", M.iron, A.copper)
+  -- stack top in the model is 0.92 tiles right and 1.32 up; the smoke sprite is 94 px tall
+  e.graphics_set = lib.rendered_set("smelter", M.iron, A.copper, nil, {flicker = true, smoke = {shift = {0.92, -2.6}}})
   new[#new + 1] = e
   new[#new + 1] = machine_item("imf-electric-furnace", "imf-machines", "b[electric-furnace]", icons)
 end

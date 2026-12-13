@@ -119,7 +119,7 @@ for index, metal in ipairs({"iron", "copper"}) do
     {allow_productivity = true, order = "d[shard]-" .. index .. "-b"})
 end
 
-local function chem_machine(base, name, order, tint, category, energy, model)
+local function chem_machine(base, name, order, tint, category, energy, model, options)
   -- Mekanism look: a pale casing with one bright accent colour per machine, rendered from a 3D model.
   local icons = lib.rendered_icons(model, lib.material.mek, tint)
   local e = lib.derive("assembling-machine", base, name, icons)
@@ -129,7 +129,7 @@ local function chem_machine(base, name, order, tint, category, energy, model)
   e.module_slots = 2
   e.allowed_effects = {"consumption", "speed", "productivity", "pollution", "quality"}
   e.energy_source = {type = "electric", usage_priority = "secondary-input", emissions_per_minute = {pollution = 4}}
-  e.graphics_set = lib.rendered_set(model, lib.material.mek, tint)
+  e.graphics_set = lib.rendered_set(model, lib.material.mek, tint, nil, options)
   lib.add_pipes(e)
   new[#new + 1] = e
   new[#new + 1] = machine_item(name, order, icons)
@@ -137,7 +137,8 @@ end
 
 chem_machine("assembling-machine-3", "imf-metallurgic-infuser", "x[infuser]", {r = 1.0, g = 0.8, b = 0.45}, "imf-infusing", "120kW", "infuser")
 chem_machine("chemical-plant", "imf-injection-chamber", "y[ore]-a", {r = 0.85, g = 1.0, b = 0.35}, "imf-injecting", "250kW", "injector")
-chem_machine("oil-refinery", "imf-dissolution-chamber", "y[ore]-b", {r = 1.0, g = 0.6, b = 0.9}, "imf-dissolving", "500kW", "dissolver")
+chem_machine("oil-refinery", "imf-dissolution-chamber", "y[ore]-b", {r = 1.0, g = 0.6, b = 0.9}, "imf-dissolving", "500kW", "dissolver",
+  {smoke = {shift = {-0.75, -4.9}, tint = {r = 0.75, g = 1.0, b = 0.7, a = 0.8}}})
 chem_machine("assembling-machine-2", "imf-crystallizer", "y[ore]-c", {r = 0.5, g = 1.0, b = 0.95}, "imf-crystallizing", "150kW", "crystallizer")
 
 new[#new + 1] = recipe("imf-injection-chamber", nil, 5,

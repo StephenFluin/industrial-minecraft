@@ -167,82 +167,118 @@ end
 ---------------------------------------------------------------------------
 local rendered = require("graphics.entity.rendered.manifest")
 
-function lib.rendered(name, body_tint, mask_tint, glow)
+local RENDERED = "__industrial-minecraft__/graphics/entity/rendered/"
+
+-- The light sheet: lamps, screens, status lights and hot parts, with the light they throw on the machine.
+-- `match_frames` repeats a single frame so it can sit in the same animation as the body.
+local function light_sheet(name, match_frames)
   local info = rendered[name]
-  local path = "__industrial-minecraft__/graphics/entity/rendered/" .. name
-  local animated = info.frame_count > 1
+  local animated = info.glow_frames > 1
   return
   {
-    layers =
-    {
-      {
-        filename = path .. "-shadow.png",
-        width = info.shadow_width,
-        height = info.shadow_height,
-        shift = info.shadow_shift,
-        scale = 0.5,
-        repeat_count = animated and info.frame_count or nil,
-        draw_as_shadow = true
-      },
-      {
-        filename = path .. ".png",
-        width = info.width,
-        height = info.height,
-        shift = info.shift,
-        scale = 0.5,
-        frame_count = animated and info.frame_count or nil,
-        line_length = animated and info.line_length or nil,
-        tint = body_tint,
-        imf_body = true
-      },
-      {
-        filename = path .. "-mask.png",
-        width = info.width,
-        height = info.height,
-        shift = info.shift,
-        scale = 0.5,
-        repeat_count = animated and info.frame_count or nil,
-        tint = mask_tint,
-        draw_as_glow = glow or nil,
-        imf_mask = true
-      }
-    }
+    filename = RENDERED .. name .. "-glow.png",
+    width = info.width,
+    height = info.height,
+    shift = info.shift,
+    scale = 0.5,
+    frame_count = animated and info.glow_frames or nil,
+    line_length = animated and info.line_length or nil,
+    repeat_count = (match_frames and not animated and info.frame_count > 1) and info.frame_count or nil,
+    draw_as_glow = true
   }
 end
 
--- Four-facing sheets (body and tinted mask) for a rendered 1x1 machine that rotates.
+-- glow: the accent parts shine at night. lit: the light sheet is always on (for machines that have no
+-- working state of their own, such as the storage buildings).
+function lib.rendered(name, body_tint, mask_tint, glow, lit)
+  local info = rendered[name]
+  local path = RENDERED .. name
+  local animated = info.frame_count > 1
+  local layers =
+  {
+    {
+      filename = path .. "-shadow.png",
+      width = info.shadow_width,
+      height = info.shadow_height,
+      shift = info.shadow_shift,
+      scale = 0.5,
+      repeat_count = animated and info.frame_count or nil,
+      draw_as_shadow = true
+    },
+    {
+      filename = path .. ".png",
+      width = info.width,
+      height = info.height,
+      shift = info.shift,
+      scale = 0.5,
+      frame_count = animated and info.frame_count or nil,
+      line_length = animated and info.line_length or nil,
+      tint = body_tint,
+      imf_body = true
+    },
+    {
+      filename = path .. "-mask.png",
+      width = info.width,
+      height = info.height,
+      shift = info.shift,
+      scale = 0.5,
+      repeat_count = animated and info.frame_count or nil,
+      tint = mask_tint,
+      draw_as_glow = glow or nil,
+      imf_mask = true
+    }
+  }
+  if lit then layers[#layers + 1] = light_sheet(name, true) end
+  return {layers = layers}
+end
+
+-- Four-facing sheets (body, tinted mask and status light) for a rendered 1x1 machine that rotates.
 function lib.rendered_4way(name, mask_tint, glow)
   local info = rendered[name]
-  local path = "__industrial-minecraft__/graphics/entity/rendered/" .. name
   local function sheet(suffix, extra)
-    local s = {filename = path .. suffix .. ".png", width = info.width, height = info.height, shift = info.shift, scale = 0.5, frames = 4}
+    local s = {filename = RENDERED .. name .. suffix .. ".png", width = info.width, height = info.height, shift = info.shift, scale = 0.5, frames = 4}
     for k, v in pairs(extra or {}) do s[k] = v end
     return s
   end
-  return {sheets = {sheet(""), sheet("-mask", {tint = mask_tint, draw_as_glow = glow or nil})}}
+  return {sheets = {sheet(""), sheet("-mask", {tint = mask_tint, draw_as_glow = glow or nil}), sheet("-glow", {draw_as_glow = true})}}
 end
 
--- Whole graphics set for a rendered crafting machine: the animation plus, where the model has
--- glowing parts, a glow that fades in while it works.
-function lib.rendered_set(name, body_tint, mask_tint, glow)
+-- Whole graphics set for a rendered crafting machine: the animation, plus the light sheet fading in
+-- while it works and, for machines with hot parts, light cast on the ground around it.
+-- options: flicker = true for firelight; smoke = {shift = {x, y}, tint = colour} for a stack.
+function lib.rendered_set(name, body_tint, mask_tint, glow, options)
   local info = rendered[name]
+  options = options or {}
+  local effect = options.flicker and "flicker" or nil
   local set = {animation = lib.rendered(name, body_tint, mask_tint, glow)}
-  if info.glow then
-    set.working_visualisations =
+  set.working_visualisations = {{fadeout = true, effect = effect, animation = light_sheet(name)}}
+  if info.light then
+    table.insert(set.working_visualisations,
     {
+      fadeout = true,
+      effect = effect,
+      light = {intensity = 0.5, size = info.width / 28, shift = {0, -0.5}, color = {r = info.light[1], g = info.light[2], b = info.light[3]}}
+    })
+  end
+  if options.smoke then
+    table.insert(set.working_visualisations,
+    {
+      fadeout = true,
+      constant_speed = true,
+      render_layer = "wires",
+      animation =
       {
-        fadeout = true,
-        animation =
-        {
-          filename = "__industrial-minecraft__/graphics/entity/rendered/" .. name .. "-glow.png",
-          width = info.width,
-          height = info.height,
-          shift = info.shift,
-          scale = 0.5,
-          draw_as_glow = true
-        }
+        filename = "__base__/graphics/entity/chemical-plant/chemical-plant-smoke-outer.png",
+        frame_count = 47,
+        line_length = 16,
+        width = 90,
+        height = 188,
+        animation_speed = 0.5,
+        shift = options.smoke.shift,
+        tint = options.smoke.tint,
+        scale = 0.5
       }
-    }
+    })
   end
   return set
 end

@@ -1,4 +1,13 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.9.0
+Date: 2026-12-13
+  Graphics:
+    - Second pass on every rendered building. Surfaces are weathered: rust patches, paint chipped along edges, dirt streaks and grime near the ground.
+    - Much more detail: bolts and rivets, deck plating, copper pipework with flanges, finned motors, gauges, vents, hazard stripes, cables, handrails and ladders.
+    - More movement, with smoother 32-frame loops: the crusher chews rubble and has a belt-driven flywheel; the infuser has turning augers; the injection chamber's canister valves pump in turn; the dissolution chamber has a pump skid; essence farm crops sway under grow lamps; the storage controller's units blink and a ring travels along its core.
+    - Lighting: each building has a light sheet with its lamps, screens, status lights and hot parts, including the light they throw on the rest of the machine. It fades in while the machine works and shows at night. Machines with hot parts also light the ground around them, and the furnace light flickers.
+    - Smoke rises from the smelter and dissolution chamber stacks while they work.
+---------------------------------------------------------------------------------------------------
 Version: 0.8.0
 Date: 2026-12-13
   Graphics:
