@@ -71,12 +71,25 @@ the vanilla reactor's neighbour bonus.
 
 ## Refined Storage, Mystical Agriculture and Flux Networks
 
-**Storage network (Refined Storage).** A **Storage controller** needs power and brings every **Storage interface**
-within 24 tiles online. All online interfaces on a surface open the same inventory, so an inserter can put items in at
-one end of the base and another can take them out at the other. **Storage drives** in range set how much the network
-holds:
+**Storage network (Refined Storage).** To set one up:
 
-| Drive | 1k | 4k | 16k | 64k |
+1. Place a **Storage controller** and give it power. Everything below must be within 24 tiles of it.
+2. Place a **Disk drive**, open it like a chest and put **storage disks** inside (up to 8). The disks set how many
+   slots the network holds; with no disks the network is online but holds nothing.
+3. Place a **Storage interface** and open it: that is the network's inventory. Every interface on the surface opens
+   the same inventory, and inserters can use an interface like a chest.
+4. Optional automation. Both are rotated to face a machine or chest and open like a constant combinator:
+   - **Storage importer**: pulls the output of what it faces into the network. Leave it empty to import everything, or
+     pick item signals to import only those.
+   - **Storage exporter**: pushes items from the network into what it faces. Pick item signals; each signal's number is
+     how many to keep stocked there.
+
+![Controller, disk drive, interfaces, importer and exporters](docs/storage-network.png)
+
+Hover a controller, interface, importer or exporter to see why it is not working (no power, out of range, no disks,
+nothing in front, no items chosen).
+
+| Disk | 1k | 4k | 16k | 64k |
 | --- | --- | --- | --- | --- |
 | Slots | 16 | 48 | 128 | 320 |
 
@@ -132,7 +145,7 @@ accent layer, so a tier changes the paint and lights and leaves the metal alone:
 - Starter machines are bare iron, the BatBox is wood, lava machines are basalt with glowing orange.
 - Mekanism machines have a pale casing with the tier colour on the painted parts.
 - Powah machines are dark metal whose accents glow at night.
-- The energizing orb, essence farm, storage drives and flux blocks are original sprites.
+- The energizing orb, essence farm, disk drive, importer, exporter and flux blocks are original sprites.
 
 ![Powah tiers at night](docs/powah-night.png)
 ![Storage network and essence farms](docs/storage-and-farms.png)

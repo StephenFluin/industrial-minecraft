@@ -266,6 +266,50 @@ def essence_farm():
     bake_icon("essence-farm", body, mask, (190, 255, 120))
 
 
+# --------------------------------------------------------------------------
+# Storage disks (items) and the importer / exporter (four directions each)
+# --------------------------------------------------------------------------
+def storage_disk(tier, tint):
+    img = new(64, 64)
+    d = ImageDraw.Draw(img)
+    case = (70, 74, 86)
+    d.rounded_rectangle(S(10, 8, 54, 56), radius=5 * SS, fill=shade(case, 1.0), outline=shade(case, 1.6), width=SS)
+    d.rectangle(S(16, 8, 48, 24), fill=shade(case, 0.5))                 # shutter
+    d.rectangle(S(36, 11, 43, 21), fill=shade(case, 1.5))
+    d.rounded_rectangle(S(15, 30, 49, 52), radius=2 * SS, fill=tuple(tint) + (255,))   # label
+    for k in range(3):
+        d.line(S(19, 35 + k * 6, 45, 35 + k * 6), fill=shade(tint, 0.55), width=SS)
+    d.polygon(S(54, 50, 54, 56, 48, 56), fill=(0, 0, 0, 0))
+    down(img).save(ICONS / f"storage-disk-{tier}.png")
+
+
+def storage_port(name, outward, tint):
+    """Top-down block with a nozzle on the facing side; the arrow shows which way items move."""
+    w = 80
+    body, mask = new(w, w), new(w, w)
+    d, m = ImageDraw.Draw(body), ImageDraw.Draw(mask)
+    metal = (60, 64, 76)
+    d.rectangle(S(30, 2, 50, 16), fill=shade(metal, 0.7), outline=shade(metal, 1.4), width=SS)      # nozzle (north)
+    d.rectangle(S(26, 0, 54, 5), fill=shade(metal, 1.2), outline=shade(metal, 1.7), width=SS)
+    d.rounded_rectangle(S(10, 14, 70, 72), radius=6 * SS, fill=shade(metal, 1.0), outline=shade(metal, 1.6), width=SS)
+    d.rounded_rectangle(S(18, 22, 62, 64), radius=4 * SS, fill=(20, 22, 28, 255), outline=shade(metal, 0.6), width=SS)
+    white = (255, 255, 255, 255)
+    for k in range(2):
+        y = 34 + k * 14
+        if outward:
+            m.line(S(28, y + 8, 40, y - 2, 52, y + 8), fill=white, width=4 * SS, joint="curve")
+        else:
+            m.line(S(28, y - 2, 40, y + 8, 52, y - 2), fill=white, width=4 * SS, joint="curve")
+    m.rectangle(S(34, 7, 46, 11), fill=white)
+    body4, mask4 = Image.new("RGBA", (w * 4, w)), Image.new("RGBA", (w * 4, w))
+    for index, angle in enumerate((0, -90, 180, 90)):      # north, east, south, west
+        body4.paste(down(body.rotate(angle)), (index * w, 0))
+        mask4.paste(down(mask.rotate(angle)), (index * w, 0))
+    body4.save(ENTITY / f"{name}.png")
+    mask4.save(ENTITY / f"{name}-mask.png")
+    bake_icon(name, body, mask, tint)
+
+
 def main():
     ENTITY.mkdir(parents=True, exist_ok=True)
     flux_block("flux-plug", "plug", (255, 110, 110))
@@ -274,6 +318,12 @@ def main():
     shadow("flux-block", 224, 176, (18, 60, 142, 162))
     storage_drive({"1k": (215, 225, 245), "4k": (110, 230, 140), "16k": (100, 180, 255), "64k": (205, 130, 255)})
     shadow("storage-drive", 128, 96, (10, 34, 70, 88))
+    bake_icon("disk-drive", *[Image.open(ENTITY / f).resize((80 * SS, 96 * SS)) for f in ("storage-drive.png", "storage-drive-mask.png")],
+              (77, 217, 255))
+    for tier, tint in {"1k": (215, 225, 245), "4k": (110, 230, 140), "16k": (100, 180, 255), "64k": (205, 130, 255)}.items():
+        storage_disk(tier, tint)
+    storage_port("storage-importer", False, (90, 170, 255))
+    storage_port("storage-exporter", True, (255, 160, 60))
     energizing_orb()
     essence_farm()
 

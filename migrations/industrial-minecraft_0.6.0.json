@@ -1,0 +1,56 @@
+{
+  "entity": [
+    [
+      "imf-storage-drive-1k",
+      "imf-disk-drive"
+    ],
+    [
+      "imf-storage-drive-4k",
+      "imf-disk-drive"
+    ],
+    [
+      "imf-storage-drive-16k",
+      "imf-disk-drive"
+    ],
+    [
+      "imf-storage-drive-64k",
+      "imf-disk-drive"
+    ]
+  ],
+  "item": [
+    [
+      "imf-storage-drive-1k",
+      "imf-storage-disk-1k"
+    ],
+    [
+      "imf-storage-drive-4k",
+      "imf-storage-disk-4k"
+    ],
+    [
+      "imf-storage-drive-16k",
+      "imf-storage-disk-16k"
+    ],
+    [
+      "imf-storage-drive-64k",
+      "imf-storage-disk-64k"
+    ]
+  ],
+  "recipe": [
+    [
+      "imf-storage-drive-1k",
+      "imf-storage-disk-1k"
+    ],
+    [
+      "imf-storage-drive-4k",
+      "imf-storage-disk-4k"
+    ],
+    [
+      "imf-storage-drive-16k",
+      "imf-storage-disk-16k"
+    ],
+    [
+      "imf-storage-drive-64k",
+      "imf-storage-disk-64k"
+    ]
+  ]
+}

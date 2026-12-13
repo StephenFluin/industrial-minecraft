@@ -1,4 +1,14 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.6.0
+Date: 2026-12-13
+  Features:
+    - Storage networks now work like Refined Storage: a disk drive holds storage disks, and the disks inside set the network's capacity.
+    - Storage importer: pulls items out of the machine or chest it faces into the network, with an optional item filter.
+    - Storage exporter: keeps the machine or chest it faces stocked from the network with the items and amounts you choose.
+  Changes:
+    - The placeable 1k to 64k storage drives are replaced by the disk drive and 1k to 64k storage disks. In existing saves, drive items become disks and placed drives become disk drives holding one 1k disk.
+    - Controllers, interfaces, importers and exporters show why they are not working when hovered.
+---------------------------------------------------------------------------------------------------
 Version: 0.5.1
 Date: 2026-12-10
   Bugfixes:

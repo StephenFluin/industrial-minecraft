@@ -7,8 +7,11 @@ return
     max_slots = 480,   -- size of the shared inventory
     base_kw = 100,     -- controller idle draw
     interface_kw = 20, -- per connected interface
-    slot_kw = 1,       -- per slot of drive capacity
-    drives =
+    slot_kw = 1,       -- per slot of disk capacity
+    port_kw = 30,      -- per connected importer or exporter
+    port_items = 12,   -- items an importer or exporter moves per half second
+    drive_slots = 8,   -- disks a disk drive holds
+    disks =
     {
       {id = "1k", slots = 16, tint = {r = 0.85, g = 0.88, b = 0.95}},
       {id = "4k", slots = 48, tint = {r = 0.45, g = 0.9, b = 0.55}},
