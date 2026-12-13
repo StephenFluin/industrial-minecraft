@@ -178,7 +178,7 @@ local tiers =
 
 local kinds =
 {
-  {id = "crusher", start = "imf-macerator", group = "imf-macerator", set = "am1",
+  {id = "crusher", start = "imf-macerator", group = "imf-macerator", rendered = "crusher",
     effects = {"consumption", "speed", "productivity", "pollution", "quality"}},
   {id = "smelter", start = "imf-electric-furnace", group = "furnace", set = "furnace"}
 }
@@ -188,7 +188,8 @@ for _, kind in ipairs(kinds) do
   data.raw.furnace[kind.start].fast_replaceable_group = kind.group
   for index, tier in ipairs(tiers) do
     local name = "imf-" .. tier.id .. "-" .. kind.id
-    local icons = lib.skin_icons(kind.set, lib.material.mek, tier.tint)
+    local icons = kind.rendered and lib.rendered_icons(kind.rendered, lib.material.mek, tier.tint)
+      or lib.skin_icons(kind.set, lib.material.mek, tier.tint)
     local e = lib.derive("furnace", kind.start, name, icons)
     e.crafting_speed = tier.speed
     e.energy_usage = tier[kind.id]

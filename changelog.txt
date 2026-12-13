@@ -1,4 +1,9 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.7.1
+Date: 2026-12-13
+  Graphics:
+    - The macerator and the four crusher tiers have their own sprite, rendered from a 3D model: an open hopper with two turning toothed rollers.
+---------------------------------------------------------------------------------------------------
 Version: 0.7.0
 Date: 2026-12-13
   Changes:

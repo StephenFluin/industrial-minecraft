@@ -88,7 +88,7 @@ end
 -- Macerator: a furnace-style machine, just feed it ore.
 ---------------------------------------------------------------------------
 do
-  local icons = lib.skin_icons("am1", M.iron, A.steel)
+  local icons = lib.rendered_icons("crusher", M.iron, A.steel)
   local e = lib.derive("assembling-machine", "assembling-machine-1", "imf-macerator", icons)
   e.type = "furnace"
   e.crafting_categories = {"imf-macerating"}
@@ -101,7 +101,8 @@ do
   e.fluid_boxes = nil
   e.fluid_boxes_off_when_no_fluid_recipe = nil
   e.ingredient_count = nil
-  lib.reskin(e.graphics_set, "am1", M.iron, A.steel)
+  -- Rendered from a 3D model: an open hopper with two toothed rollers.
+  e.graphics_set = {animation = lib.rendered("crusher", M.iron, A.steel)}
   new[#new + 1] = e
   new[#new + 1] = machine_item("imf-macerator", "imf-machines", "a[macerator]", icons)
 end

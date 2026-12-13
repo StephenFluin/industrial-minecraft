@@ -161,6 +161,63 @@ function lib.skin_icons(set_name, body_tint, mask_tint)
   }
 end
 
+---------------------------------------------------------------------------
+-- Machines rendered from 3D models (tools/render_machines.py): an animated body, a mask of the
+-- accent-coloured parts and a shadow. Marked like reskinned sprites so lib.restyle can recolour tiers.
+---------------------------------------------------------------------------
+local rendered = require("graphics.entity.rendered.manifest")
+
+function lib.rendered(name, body_tint, mask_tint, glow)
+  local info = rendered[name]
+  local path = "__industrial-minecraft__/graphics/entity/rendered/" .. name
+  return
+  {
+    layers =
+    {
+      {
+        filename = path .. "-shadow.png",
+        width = info.shadow_width,
+        height = info.shadow_height,
+        shift = info.shadow_shift,
+        scale = 0.5,
+        repeat_count = info.frame_count,
+        draw_as_shadow = true
+      },
+      {
+        filename = path .. ".png",
+        width = info.width,
+        height = info.height,
+        shift = info.shift,
+        scale = 0.5,
+        frame_count = info.frame_count,
+        line_length = info.line_length,
+        tint = body_tint,
+        imf_body = true
+      },
+      {
+        filename = path .. "-mask.png",
+        width = info.width,
+        height = info.height,
+        shift = info.shift,
+        scale = 0.5,
+        repeat_count = info.frame_count,
+        tint = mask_tint,
+        draw_as_glow = glow or nil,
+        imf_mask = true
+      }
+    }
+  }
+end
+
+function lib.rendered_icons(name, body_tint, mask_tint)
+  local path = "__industrial-minecraft__/graphics/icons/rendered/" .. name
+  return
+  {
+    {icon = path .. ".png", icon_size = 64, tint = body_tint},
+    {icon = path .. "-mask.png", icon_size = 64, tint = mask_tint}
+  }
+end
+
 function lib.custom(name)
   return "__industrial-minecraft__/graphics/entity/custom/" .. name .. ".png"
 end
