@@ -44,17 +44,17 @@ MACHINES = {
     "washer": {"view": (5.0, 5.0), "target_z": 0.5, "columns": 8},
     "crystallizer": {"view": (5.0, 5.0), "target_z": 0.5, "columns": 8, "hot": (0.45, 0.95, 1.0), "glow": "anim"},
     "injector": {"view": (5.0, 5.0), "target_z": 0.5, "columns": 8, "hot": (0.75, 1.0, 0.25), "glow": "anim"},
-    "dissolver": {"view": (8.0, 8.0), "target_z": 0.8, "columns": 8, "hot": (0.45, 1.0, 0.3), "glow": "anim"},
+    "dissolver": {"tiles": 5, "view": (8.0, 8.0), "target_z": 0.8, "columns": 8, "hot": (0.45, 1.0, 0.3), "glow": "anim"},
     # Mystical Agriculture
     "farm": {"view": (5.0, 5.0), "target_z": 0.5, "columns": 8, "hot": (0.7, 1.0, 0.35), "glow": "anim"},
     # Refined Storage: a small data centre
-    "controller": {"view": (7.0, 7.0), "target_z": 0.7, "columns": 8, "hot": (0.3, 0.8, 1.0), "led": (0.3, 0.85, 1.0),
+    "controller": {"tiles": 4, "view": (7.0, 7.0), "target_z": 0.7, "columns": 8, "hot": (0.3, 0.8, 1.0), "led": (0.3, 0.85, 1.0),
                    "glow": "anim"},
-    "interface": {"view": (2.5, 2.5), "target_z": 0.3, "columns": 1, "frames": 1, "led": (0.3, 0.85, 1.0)},
-    "disk-drive": {"view": (2.5, 2.5), "target_z": 0.3, "columns": 1, "frames": 1, "led": (0.3, 0.85, 1.0)},
+    "interface": {"tiles": 1, "view": (2.5, 2.5), "target_z": 0.3, "columns": 1, "frames": 1, "led": (0.3, 0.85, 1.0)},
+    "disk-drive": {"tiles": 1, "view": (2.5, 2.5), "target_z": 0.3, "columns": 1, "frames": 1, "led": (0.3, 0.85, 1.0)},
     # 1x1 and rotatable: four frames, one per facing, in the order an inserter's platform sheet uses
-    "importer": {"view": (2.5, 2.5), "target_z": 0.2, "columns": 4, "frames": 4, "turntable": (180, 90, 0, -90)},
-    "exporter": {"view": (2.5, 2.5), "target_z": 0.2, "columns": 4, "frames": 4, "turntable": (180, 90, 0, -90)},
+    "importer": {"tiles": 1, "view": (2.5, 2.5), "target_z": 0.2, "columns": 4, "frames": 4, "turntable": (180, 90, 0, -90)},
+    "exporter": {"tiles": 1, "view": (2.5, 2.5), "target_z": 0.2, "columns": 4, "frames": 4, "turntable": (180, 90, 0, -90)},
 }
 MODELS = ROOT / "models"
 
@@ -294,14 +294,18 @@ if bpy:
             mod.segments = 2
         smooth(obj)
         obj.data.materials.append(mat)
+        # a cylinder lying on its side must stay round when the model is lowered (see lower())
+        obj["round"] = abs(rotation[0]) > 1e-3 or abs(rotation[1]) > 1e-3
         return obj
 
     def rod(name, a, b, radius, mat, vertices=12):
         """A cylinder from point a to point b."""
         a, b = Vector(a), Vector(b)
         span = b - a
-        return cylinder(name, radius, span.length, (a + b) / 2, mat, vertices=vertices,
-                        rotation=UP.rotation_difference(span.normalized()).to_euler())
+        obj = cylinder(name, radius, span.length, (a + b) / 2, mat, vertices=vertices,
+                       rotation=UP.rotation_difference(span.normalized()).to_euler())
+        obj["round"] = False   # thin, and it has to keep reaching both ends
+        return obj
 
     def torus(name, major, minor, location, mat, rotation=(0, 0, 0)):
         bpy.ops.mesh.primitive_torus_add(major_radius=major, minor_radius=minor, location=location, rotation=rotation,
@@ -310,6 +314,7 @@ if bpy:
         obj.name = name
         bpy.ops.object.shade_smooth()
         obj.data.materials.append(mat)
+        obj["round"] = abs(rotation[0]) > 1e-3 or abs(rotation[1]) > 1e-3
         return obj
 
     def sphere(name, radius, location, mat, scale=(1, 1, 1)):
@@ -319,6 +324,7 @@ if bpy:
         obj.scale = scale
         bpy.ops.object.shade_smooth()
         obj.data.materials.append(mat)
+        obj["round"] = True
         return obj
 
     def cone(name, radius, depth, location, mat, vertices=6, rotation=(0, 0, 0), top=0.0):
@@ -1640,6 +1646,85 @@ if bpy:
                 "crystallizer": build_crystallizer, "injector": build_injector, "dissolver": build_dissolver}
 
     # ---------------------------------------------------------------- scene
+    # ---------------------------------------------------------------- lowering
+    def fcurves_of(obj):
+        data = obj.animation_data
+        action = data and data.action
+        if not action:
+            return []
+        try:
+            from bpy_extras import anim_utils
+            bag = anim_utils.action_get_channelbag_for_slot(action, data.action_slot)
+            return list(bag.fcurves) if bag else []
+        except Exception:
+            return list(getattr(action, "fcurves", []))
+
+    def lower(name, spec, scene, camera):
+        """Squash the finished model vertically so its sprite rises only a little above the tiles it
+        stands on, as the game's own machines do. Static parts are squashed in place. Parts that turn
+        or must stay round (wheels, gears, balls, anything animated) are moved down and shrunk evenly
+        instead, so they keep their shape."""
+        half = spec.get("tiles", 3) / 2
+        limit = half + spec.get("rise", 0.45)   # how far up the screen the sprite may reach, in tiles
+        scene.frame_set(1)
+        factor = 1.0
+        for obj in scene.objects:
+            if obj.type != "MESH":
+                continue
+            matrix = world_matrix(obj)
+            for vertex in obj.data.vertices:
+                point = matrix @ vertex.co
+                if point.z > 0.15 and point.y + point.z > limit:
+                    factor = min(factor, max(0.0, limit - point.y) / point.z)
+        factor = max(spec.get("min_squash", 0.4), factor)
+        print(f"IMF lower {name}: height x{factor:.2f}")
+        if factor > 0.98:
+            return
+        even = factor ** 0.5
+        identity = Matrix.Identity(4)
+        for obj in list(scene.objects):
+            if obj.parent is not None or obj.type in ("CAMERA",) or obj is camera:
+                continue
+            if obj.type == "LIGHT":
+                if obj.data.type != "SUN":
+                    obj.location.z *= factor
+                continue
+            curves = fcurves_of(obj)
+            rigid = obj.type == "EMPTY" or bool(obj.children) or bool(curves) or bool(obj.get("round"))
+            if obj.type == "MESH" and not rigid:
+                obj.data = obj.data.copy()
+                obj.data.transform(obj.matrix_basis)
+                obj.matrix_basis = identity
+                for vertex in obj.data.vertices:
+                    vertex.co.z *= factor
+                obj.data.update()
+            elif obj.type == "CURVE" and not rigid:
+                matrix = obj.matrix_basis.copy()
+                obj.data = obj.data.copy()
+                for spline in obj.data.splines:
+                    for point in spline.points:
+                        world = matrix @ Vector(point.co[:3])
+                        point.co = (world.x, world.y, world.z * factor, point.co[3])
+                    for point in spline.bezier_points:
+                        for attribute in ("co", "handle_left", "handle_right"):
+                            world = matrix @ getattr(point, attribute)
+                            setattr(point, attribute, (world.x, world.y, world.z * factor))
+                obj.matrix_basis = identity
+            else:
+                obj.location.z *= factor
+                obj.scale = [value * even for value in obj.scale]
+                for curve in curves:
+                    scale = factor if (curve.data_path == "location" and curve.array_index == 2) else \
+                        even if curve.data_path in ("scale", "location") else None
+                    if scale is None:
+                        continue
+                    for key in curve.keyframe_points:
+                        key.co.y *= scale
+                        key.handle_left.y *= scale
+                        key.handle_right.y *= scale
+                    curve.update()
+        camera.location = Vector((0, 0, spec["target_z"] * factor)) + Vector((0, -20, 20))
+
     def setup_scene(spec, preview):
         bpy.ops.wm.read_factory_settings(use_empty=True)
         scene = bpy.context.scene
@@ -1757,6 +1842,7 @@ if bpy:
         m["spray"].node_tree.nodes["Principled BSDF"].inputs["Alpha"].default_value = 0.16
         m["spark"].node_tree.nodes["Principled BSDF"].inputs["Alpha"].default_value = 0.0
         BUILDERS[name](m)
+        lower(name, spec, scene, scene.camera)
         machine_objects = [o for o in scene.objects if o.type in ("MESH", "CURVE")]
 
         if not preview:
