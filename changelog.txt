@@ -7,6 +7,10 @@ Date: 2026-12-13
   Changes:
     - Solar panels make more power: the basic panel makes 40 kW, up from 20 kW, and each Powah tier makes three times the one below it (120 kW, 360 kW, 1.08 MW, 3.24 MW and 9.72 MW for Hardened to Nitro).
     - Devices only take what belongs in them. An importer's or exporter's speed slots accept only speed upgrades, a controller's slots only range upgrades, and a disk drive hands back anything that is not a storage disk.
+    - The storage interface lists items in the game's own item order instead of largest count first, so a button stays in place when its count changes.
+  Bugfixes:
+    - Clicks in the storage interface window are no longer lost. The window rebuilt every button twice a second and whenever your inventory changed, so a click that straddled a rebuild did nothing; it now only updates the counts.
+    - Clicking in the window of a storage interface that is offline says why nothing happened instead of doing nothing.
 ---------------------------------------------------------------------------------------------------
 Version: 0.16.0
 Date: 2026-12-13

@@ -22,21 +22,71 @@ local function close(player)
   views()[player.index] = nil
 end
 
--- Totals by item and quality, largest first.
+local function quality_level(name)
+  local quality = prototypes.quality[name]
+  return quality and quality.level or 0
+end
+
+-- Totals by item and quality, in the game's own item order (group, subgroup, item), so a button
+-- keeps its place while counts change.
 local function totals(inventory, search)
   local list = {}
   for _, item in pairs(inventory.get_contents()) do
     local proto = prototypes.item[item.name]
     if proto and (search == "" or item.name:gsub("-", " "):find(search, 1, true) or item.name:find(search, 1, true)) then
-      list[#list + 1] = {name = item.name, quality = item.quality or "normal", count = item.count, order = proto.order}
+      list[#list + 1] = {
+        name = item.name, quality = item.quality or "normal", count = item.count, proto = proto,
+        sort = {proto.group.order, proto.subgroup.order, proto.order, item.name}, level = quality_level(item.quality or "normal")
+      }
     end
   end
   table.sort(list, function(a, b)
-    if a.count ~= b.count then return a.count > b.count end
-    if a.name ~= b.name then return a.name < b.name end
-    return a.quality < b.quality
+    for i = 1, 4 do
+      if a.sort[i] ~= b.sort[i] then return a.sort[i] < b.sort[i] end
+    end
+    return a.level < b.level
   end)
   return list
+end
+
+local function key_of(name, quality) return name .. "/" .. (quality or "normal") end
+
+-- Bring a grid of item buttons in line with `items` without rebuilding it. A button is only
+-- created when its item appears and destroyed when it is gone; otherwise just its count and
+-- tooltip change. Rebuilding would destroy the button under the mouse between press and release,
+-- and the game would drop the click. `first` is the index of the first item button (after any
+-- fixed buttons at the start of the grid).
+local function sync(grid, items, kind, tooltip_key, first)
+  local existing = {}
+  for _, child in pairs(grid.children) do
+    local tags = child.tags
+    if tags.imf_view == kind then
+      local key = key_of(tags.item, tags.quality)
+      if existing[key] then child.destroy() else existing[key] = child end
+    end
+  end
+  local wanted = {}
+  for _, item in ipairs(items) do wanted[key_of(item.name, item.quality)] = true end
+  for key, button in pairs(existing) do
+    if not wanted[key] then
+      button.destroy()
+      existing[key] = nil
+    end
+  end
+  for index, item in ipairs(items) do
+    local button = existing[key_of(item.name, item.quality)]
+    local tooltip = {tooltip_key, item.proto.localised_name, util.format_number(item.count), item.proto.stack_size}
+    if not button then
+      grid.add{
+        type = "sprite-button", sprite = "item/" .. item.name, number = item.count, style = "slot_button",
+        quality = item.quality ~= "normal" and item.quality or nil, tooltip = tooltip, index = first + index - 1,
+        tags = {imf_view = kind, item = item.name, quality = item.quality}
+      }
+    elseif button.number ~= item.count then
+      button.number = item.count
+      button.tooltip = tooltip
+    end
+  end
 end
 
 local function refresh(player)
@@ -48,23 +98,11 @@ local function refresh(player)
   local body = frame.panes.body
   local inventory, capacity, used = network.inventory(interface)
   -- the player's own items, one button per kind
-  local mine = frame.panes.mine.scroll.grid
-  mine.clear()
   local main = player.get_main_inventory()
-  if main then
-    for _, item in ipairs(totals(main, "")) do
-      local proto = prototypes.item[item.name]
-      mine.add{
-        type = "sprite-button", sprite = "item/" .. item.name, number = item.count, style = "slot_button",
-        quality = item.quality ~= "normal" and item.quality or nil,
-        tooltip = {"imf.rs-view-mine", proto.localised_name, util.format_number(item.count), proto.stack_size},
-        tags = {imf_view = "mine", item = item.name, quality = item.quality}
-      }
-    end
-  end
+  sync(frame.panes.mine.scroll.grid, main and totals(main, "") or {}, "mine", "imf.rs-view-mine", 1)
   local grid = body.scroll.grid
-  grid.clear()
   if not inventory then
+    grid.clear()
     body.status.caption = interface.custom_status and interface.custom_status.label or {"imf.rs-view-empty"}
     body.fill.value = 0
     return
@@ -72,17 +110,11 @@ local function refresh(player)
   body.status.caption = {"imf.rs-view-status", util.format_number(used), util.format_number(capacity)}
   body.fill.value = capacity > 0 and math.min(1, used / capacity) or 1
   body.fill.style.color = used >= capacity and {1, 0.25, 0.2} or (used >= capacity * 0.8 and {1, 0.8, 0.2} or {0.3, 0.85, 0.35})
-  grid.add{type = "sprite-button", name = "imf_view_store", sprite = "utility/import", style = "slot_button",
-    tooltip = {"imf.rs-view-store"}, tags = {imf_view = "store"}}
-  for _, item in ipairs(totals(inventory, view.search or "")) do
-    local proto = prototypes.item[item.name]
-    grid.add{
-      type = "sprite-button", sprite = "item/" .. item.name, number = item.count, style = "slot_button",
-      quality = item.quality ~= "normal" and item.quality or nil,
-      tooltip = {"imf.rs-view-item", proto.localised_name, util.format_number(item.count), proto.stack_size},
-      tags = {imf_view = "item", item = item.name, quality = item.quality}
-    }
+  if not grid.imf_view_store then
+    grid.add{type = "sprite-button", name = "imf_view_store", sprite = "utility/import", style = "slot_button",
+      tooltip = {"imf.rs-view-store"}, tags = {imf_view = "store"}, index = 1}
   end
+  sync(grid, totals(inventory, view.search or ""), "item", "imf.rs-view-item", 2)
 end
 
 local function open(player, interface)
@@ -243,7 +275,15 @@ function V.on_gui_click(player, event)
     return
   end
   local inventory = network.inventory(interface)
-  if not inventory then return end
+  if not inventory then
+    -- say why nothing happened instead of ignoring the click
+    player.create_local_flying_text{
+      text = interface.custom_status and interface.custom_status.label or {"imf.rs-interface-offline"},
+      create_at_cursor = true
+    }
+    refresh(player)
+    return
+  end
   local cursor = player.cursor_stack
   if cursor and cursor.valid_for_read then
     -- an item in hand: store it, whichever button was clicked

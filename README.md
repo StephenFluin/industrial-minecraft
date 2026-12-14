@@ -77,7 +77,7 @@ the vanilla reactor's neighbour bonus.
 2. Place a **Disk drive**, open it like a chest and put **storage disks** inside (up to 8). The disks set how many
    items the network holds; with no disks the network is online but holds nothing.
 3. Place a **Storage interface** and open it: that is the network's inventory, shown as one button per kind of
-   item with its total count. Click an item to take a stack (right-click for half, shift-click to send a stack to
+   item with its total count, in the game's own item order. Click an item to take a stack (right-click for half, shift-click to send a stack to
    your inventory, control-click to send all that fits) and click with an item in hand to store it. Your own inventory is shown beside it: click an item there to store a
    stack, control-click to store all of it. The **Chest**
    button shows a plain chest view beside your inventory. Every interface on the surface
