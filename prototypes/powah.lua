@@ -144,31 +144,31 @@ local tiers =
   {
     id = "hardened", rod_kw = 500, crystal = "imf-energized-steel", tint = {r = 0.88, g = 0.92, b = 1.0},
     crystal_recipe = {energy_mj = 4, ingredients = {i("steel-plate", 1)}},
-    cell = {"5MJ", "300kW"}, solar = "40kW",
+    cell = {"5MJ", "300kW"}, solar = "120kW",
     furnator = {"800kW", 0.8, 18}, magmator = {lava = 20, effectivity = 1.25}
   },
   {
     id = "blazing", rod_kw = 1000, crystal = "imf-blazing-crystal", tint = {r = 1.0, g = 0.72, b = 0.25},
     crystal_recipe = {energy_mj = 20, ingredients = {i("imf-obsidian", 1), i("imf-coal-dust", 2)}},
-    cell = {"15MJ", "750kW"}, solar = "80kW",
+    cell = {"15MJ", "750kW"}, solar = "360kW",
     furnator = {"1.5MW", 0.85, 30}, magmator = {lava = 30, effectivity = 1.5}
   },
   {
     id = "niotic", rod_kw = 2000, crystal = "imf-niotic-crystal", tint = {r = 0.35, g = 0.85, b = 1.0},
     crystal_recipe = {energy_mj = 60, ingredients = {i("imf-blazing-crystal", 1), i("plastic-bar", 2)}},
-    cell = {"40MJ", "1.5MW"}, solar = "150kW",
+    cell = {"40MJ", "1.5MW"}, solar = "1080kW",
     furnator = {"3MW", 0.9, 50}, magmator = {lava = 40, effectivity = 2}
   },
   {
     id = "spirited", rod_kw = 4000, crystal = "imf-spirited-crystal", tint = {r = 0.45, g = 0.95, b = 0.45},
     crystal_recipe = {energy_mj = 200, ingredients = {i("imf-niotic-crystal", 1), i("battery", 2)}},
-    cell = {"100MJ", "3MW"}, solar = "250kW",
+    cell = {"100MJ", "3MW"}, solar = "3240kW",
     furnator = {"5MW", 0.95, 70}, magmator = {lava = 50, effectivity = 2.5}
   },
   {
     id = "nitro", rod_kw = 8000, crystal = "imf-nitro-crystal", tint = {r = 1.0, g = 0.32, b = 0.38},
     crystal_recipe = {energy_mj = 800, ingredients = {i("imf-spirited-crystal", 1), i("processing-unit", 1)}},
-    cell = {"250MJ", "6MW"}, solar = "400kW",
+    cell = {"250MJ", "6MW"}, solar = "9720kW",
     furnator = {"8MW", 1.0, 100}, magmator = {lava = 60, effectivity = 3}
   }
 }

@@ -15,7 +15,7 @@ Progress is a chain of trigger technologies, like working through a quest book:
 | 3 | Place a generator | **Macerator** – 1 ore → 2 dust → 2 plates; stone → sand → glass; coal → coal dust (hotter fuel) |
 | 4 | Macerate 20 iron dust | **Basic electric furnace** |
 | 5 | Craft 10 circuits | **Quarry** – mines every ore within 12 tiles (25×25) |
-| 6 | Smelt 5 glass | **Basic solar panel** (20 kW) and **BatBox** (1 MJ) |
+| 6 | Smelt 5 glass | **Basic solar panel** (40 kW) and **BatBox** (1 MJ) |
 | 7 | Red science | **Wind turbine** (0–40 kW, follows the wind) and **Geothermal power** (lava pump + 600 kW generator) |
 | 8 | Green science | **Ore washer** – 1 ore + water → 3 clumps → 3 dust → 3 plates |
 
@@ -58,12 +58,12 @@ furnators and thermoelectric plates for magmators.
 
 | Tier | Crystal | Energy cell | Solar panel | Furnator | Magmator |
 | --- | --- | --- | --- | --- | --- |
-| Starter | – | BatBox 1 MJ | 20 kW | 400 kW, 75% | 600 kW |
-| Hardened | Energized steel | 5 MJ | 40 kW | 800 kW, 80% | 1 MW |
-| Blazing | obsidian + coal dust | 15 MJ | 80 kW | 1.5 MW, 85% | 1.8 MW |
-| Niotic | + plastic | 40 MJ | 150 kW | 3 MW, 90% | 3.2 MW |
-| Spirited | + battery | 100 MJ | 250 kW | 5 MW, 95% | 5 MW |
-| Nitro | + processing unit | 250 MJ | 400 kW | 8 MW, 100% | 7.2 MW |
+| Starter | – | BatBox 1 MJ | 40 kW | 400 kW, 75% | 600 kW |
+| Hardened | Energized steel | 5 MJ | 120 kW | 800 kW, 80% | 1 MW |
+| Blazing | obsidian + coal dust | 15 MJ | 360 kW | 1.5 MW, 85% | 1.8 MW |
+| Niotic | + plastic | 40 MJ | 1.08 MW | 3 MW, 90% | 3.2 MW |
+| Spirited | + battery | 100 MJ | 3.24 MW | 5 MW, 95% | 5 MW |
+| Nitro | + processing unit | 250 MJ | 9.72 MW | 8 MW, 100% | 7.2 MW |
 
 Magmators get more energy from each unit of lava as they tier up (1.25× to 3×), since vents are the limiting resource.
 The **Compact reactor** burns uranium fuel cells straight into 30 MW with no heat pipes or turbines, at the cost of
@@ -142,7 +142,7 @@ when the local generators fall short. There is one flux network per force.
 
 - **Productivity compounds.** Every ore stage allows productivity, and every ore machine above the starter macerator
   takes modules, so a fully moduled 5× chain yields far more than five plates per ore.
-- **The top tiers are a power fantasy on purpose.** A Nitro solar panel makes almost seven times a vanilla panel in the
+- **The top tiers are a power fantasy on purpose.** A Nitro solar panel makes over 160 times a vanilla panel in the
   same footprint; the cost is the nested crystal chain and the megawatts the orb burns making them.
 
 - **Quarry vs. drills.** A quarry outputs 1 ore/s from a 625-tile area and needs 350 kW. Twenty-five electric drills on

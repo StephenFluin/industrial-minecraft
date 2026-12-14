@@ -169,7 +169,7 @@ end
 do
   local icons = lib.skin_icons("solar", M.cells, A.frame)
   local e = lib.derive("solar-panel", "solar-panel", "imf-solar-panel", icons)
-  e.production = "20kW"
+  e.production = "40kW"
   e.max_health = 120
   lib.reskin(e.picture, "solar", M.cells, A.frame)
   new[#new + 1] = e
