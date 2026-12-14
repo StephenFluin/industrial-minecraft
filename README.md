@@ -95,6 +95,10 @@ the vanilla reactor's neighbour bonus.
    chest or a player asks for something the robots cannot find elsewhere, the network puts it there for them to
    collect. It does not supply construction robots building ghosts.
 
+To move more, fit **Storage speed upgrades**: open an importer or exporter and click one of its four speed slots
+with the card in hand. Each card doubles what it moves, from 24 items a second up to 384, and adds to the controller's
+power draw.
+
 When several exporters want the same item and there is not enough, it is split evenly between them.
 
 When the network is full nothing is lost: importers stop and the items stay where they are.

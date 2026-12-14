@@ -241,6 +241,22 @@ do
     localised_description = {"imf.range-upgrade-description", tostring(shared.rs.range_per_upgrade),
       tostring(shared.rs.max_range_upgrades)}
   }
+  -- Speed upgrade: goes in an importer's or exporter's speed slots.
+  new[#new + 1] =
+  {
+    type = "item",
+    name = "imf-speed-upgrade",
+    icons =
+    {
+      {icon = lib.icon("advanced-processor"), icon_size = 64, tint = {r = 1.0, g = 0.75, b = 0.35}},
+      {icon = "__base__/graphics/icons/speed-module.png", icon_size = 64, scale = 0.3, shift = {8, 8}}
+    },
+    subgroup = "imf-storage",
+    order = "d00",
+    stack_size = 10,
+    localised_description = {"imf.speed-upgrade-description", tostring(shared.rs.max_speed_upgrades)}
+  }
+  recipe("imf-speed-upgrade", nil, 5, {i("imf-advanced-processor", 2), i("imf-quartz-enriched-iron", 4), i("electric-engine-unit", 2)})
   recipe("imf-range-upgrade", nil, 5, {i("imf-advanced-processor", 2), i("imf-quartz-enriched-iron", 4), i("copper-cable", 10)})
   recipe("imf-storage-interface", nil, 3, {i("iron-chest", 1), i("imf-quartz-enriched-iron", 4), i("imf-basic-processor", 1)})
 end
@@ -347,7 +363,7 @@ data:extend({
     type = "technology",
     name = "imf-refined-storage-2",
     icons = {{icon = "__base__/graphics/technology/logistic-system.png", icon_size = 256, tint = {r = 0.75, g = 0.55, b = 1.0}}},
-    effects = unlock("imf-storage-disk-16k", "imf-storage-disk-64k"),
+    effects = unlock("imf-storage-disk-16k", "imf-storage-disk-64k", "imf-speed-upgrade"),
     prerequisites = {"imf-refined-storage-1", "chemical-science-pack"},
     unit =
     {

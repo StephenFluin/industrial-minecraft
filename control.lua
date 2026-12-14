@@ -342,6 +342,7 @@ script.on_event(defines.events.on_gui_closed, function(event)
 end)
 script.on_event(defines.events.on_gui_click, function(event)
   storage_network.view.on_gui_click(game.get_player(event.player_index), event)
+  storage_network.on_gui_click(game.get_player(event.player_index), event)
 end)
 script.on_event(defines.events.on_player_main_inventory_changed, function(event)
   storage_network.view.on_player_inventory_changed(game.get_player(event.player_index))
@@ -356,7 +357,8 @@ script.on_event("imf-open-controller", function(event)
   storage_network.on_open_key(game.get_player(event.player_index))
 end)
 do
-  local controller = {{filter = "name", name = "imf-storage-controller"}}
+  local controller = {{filter = "name", name = "imf-storage-controller"}, {filter = "name", name = "imf-storage-importer"},
+    {filter = "name", name = "imf-storage-exporter"}}
   local function removed(event) storage_network.on_removed(event.entity, event.buffer) end
   script.on_event(defines.events.on_player_mined_entity, removed, controller)
   script.on_event(defines.events.on_robot_mined_entity, removed, controller)
@@ -395,6 +397,11 @@ end)
 
 remote.add_interface("industrial-minecraft", {
   get_wind = function() return storage.wind end,
+  -- Speed upgrades fitted to a storage importer or exporter (0 to 4); with a count, sets them.
+  storage_port_speed = function(port, count)
+    if count then storage.rs.port_speed[port.unit_number] = count > 0 and math.min(4, count) or nil end
+    return storage.rs.port_speed[port.unit_number] or 0
+  end,
   -- For tests: act as if the player pasted one entity's settings onto another.
   storage_settings_pasted = function(source, destination) storage_network.on_settings_pasted(source, destination) end,
   -- For tests: act as if the player clicked an element of the storage interface window.
@@ -402,6 +409,7 @@ remote.add_interface("industrial-minecraft", {
     local event = {element = element, button = defines.mouse_button_type.left}
     for key, value in pairs(modifiers or {}) do event[key] = value end
     storage_network.view.on_gui_click(game.get_player(player_index), event)
+    if element.valid then storage_network.on_gui_click(game.get_player(player_index), event) end
   end,
   -- Extra filters of a storage importer or exporter: a list of item names, or nil to clear.
   set_port_extra_filters = function(port, names) storage_network.set_extra_filters(port, names) end,

@@ -19,6 +19,8 @@ local RANGE_UPGRADE = "imf-range-upgrade"
 local MAX_RANGE = RANGE + shared.rs.range_per_upgrade * shared.rs.max_range_upgrades
 local VAULT = "imf-storage-vault"
 local LOGISTIC = "imf-logistic-interface"   -- a storage chest robots use to reach the network
+local SPEED_UPGRADE = "imf-speed-upgrade"
+local MAX_SPEED_UPGRADES = shared.rs.max_speed_upgrades
 local SLOTS = "imf-storage-controller-slots"
 
 local DRIVE = "imf-disk-drive"
@@ -38,7 +40,7 @@ local FACING =
 }
 local RED, YELLOW, GREEN = defines.entity_status_diode.red, defines.entity_status_diode.yellow, defines.entity_status_diode.green
 
-M.names = {CONTROLLER, INTERFACE, LEGACY_INTERFACE, IMPORTER, EXPORTER, LOGISTIC}
+M.names = {CONTROLLER, INTERFACE, LEGACY_INTERFACE, IMPORTER, EXPORTER, LOGISTIC, DRIVE}
 M.interval = 30
 
 function M.setup()
@@ -53,6 +55,8 @@ function M.setup()
   storage.rs.slots = storage.rs.slots or {}
   storage.rs.logistic = storage.rs.logistic or {}
   storage.rs.logistic_online = storage.rs.logistic_online or {}
+  storage.rs.port_speed = storage.rs.port_speed or {}
+  storage.rs.all_drives = storage.rs.all_drives or {}
 end
 
 function M.reset()
@@ -60,7 +64,8 @@ function M.reset()
   local vaults = storage.rs and storage.rs.vaults or {}
   local extra_filters = storage.rs and storage.rs.extra_filters or {}
   storage.rs = {controllers = {}, interfaces = {}, ports = {}, vaults = vaults, drives = {}, extra_filters = extra_filters,
-    logistic = {}, logistic_online = {},
+    logistic = {}, logistic_online = {}, all_drives = {},
+    port_speed = storage.rs and storage.rs.port_speed or {},
     capacity = storage.rs and storage.rs.capacity or {}, slots = storage.rs and storage.rs.slots or {}}
 end
 
@@ -289,7 +294,7 @@ end
 local function run_importer(port, target, network)
   local source = target.get_output_inventory()
   local allowed = read_filters(port)
-  local budget = PORT_ITEMS
+  local budget = PORT_ITEMS * 2 ^ (storage.rs.port_speed[port.unit_number] or 0)
   local blocked = false
   for _, item in pairs(source.get_contents()) do
     if budget <= 0 then break end
@@ -327,7 +332,7 @@ end
 -- `share` caps how many of each item ("name/quality") this exporter may take this turn.
 local function run_exporter(port, target, network, allowed, share)
   local amounts, default = wanted_amounts(target)
-  local budget = PORT_ITEMS
+  local budget = PORT_ITEMS * 2 ^ (storage.rs.port_speed[port.unit_number] or 0)
   for _, item in pairs(network.get_contents()) do
     if budget <= 0 then break end
     local quality = item.quality or "normal"
@@ -442,6 +447,10 @@ local EXTRA_FILTERS = shared.rs.extra_filters
 -- Ten more filter slots beside an importer's or exporter's window.
 local function show_filters(player, port)
   local frame = player.gui.relative.imf_port_filters
+  if frame and not frame.inner.speed then
+    frame.destroy()   -- made by an older version, without the speed slots
+    frame = nil
+  end
   if not frame then
     frame = player.gui.relative.add{
       type = "frame", name = "imf_port_filters", caption = {"imf.rs-filters-title"}, direction = "vertical",
@@ -457,7 +466,24 @@ local function show_filters(player, port)
     note.style.single_line = false
     note.style.maximal_width = 220
     note.style.top_margin = 8
+    inner.add{type = "line"}.style.top_margin = 8
+    inner.add{type = "label", caption = {"imf.rs-speed-title"}, style = "caption_label"}
+    local speed = inner.add{type = "table", name = "speed", column_count = MAX_SPEED_UPGRADES, style = "filter_slot_table"}
+    for index = 1, MAX_SPEED_UPGRADES do
+      speed.add{type = "sprite-button", name = "imf_speed_" .. index, style = "slot_button", tags = {imf_port_speed = index}}
+    end
+    local rate = inner.add{type = "label", name = "rate"}
+    rate.style.single_line = false
+    rate.style.maximal_width = 220
+    rate.style.top_margin = 4
   end
+  local cards = storage.rs.port_speed[port.unit_number] or 0
+  for index = 1, MAX_SPEED_UPGRADES do
+    local button = frame.inner.speed["imf_speed_" .. index]
+    button.sprite = index <= cards and ("item/" .. SPEED_UPGRADE) or nil
+    button.tooltip = index <= cards and {"imf.rs-speed-take"} or {"imf.rs-speed-put"}
+  end
+  frame.inner.rate.caption = {"imf.rs-speed-rate", PORT_ITEMS * 2 * 2 ^ cards, shared.rs.port_kw * (2 ^ cards - 1)}
   local chosen = storage.rs.extra_filters[port.unit_number] or {}
   for index = 1, EXTRA_FILTERS do
     local name = chosen[index]
@@ -542,6 +568,17 @@ end
 
 -- A controller was mined or destroyed: its upgrades go with it.
 function M.on_removed(entity, buffer)
+  if entity.name == IMPORTER or entity.name == EXPORTER then
+    -- its speed upgrades go with it
+    local count = storage.rs.port_speed[entity.unit_number] or 0
+    storage.rs.port_speed[entity.unit_number] = nil
+    storage.rs.extra_filters[entity.unit_number] = nil
+    if count > 0 then
+      local left = count - (buffer and buffer.insert{name = SPEED_UPGRADE, count = count} or 0)
+      if left > 0 then entity.surface.spill_item_stack{position = entity.position, stack = {name = SPEED_UPGRADE, count = left}} end
+    end
+    return
+  end
   if entity.name ~= CONTROLLER then return end
   local slots = storage.rs.slots[entity.unit_number]
   storage.rs.slots[entity.unit_number] = nil
@@ -563,6 +600,36 @@ function M.on_gui_opened(player, entity)
   elseif entity.name == IMPORTER or entity.name == EXPORTER then
     show_filters(player, entity)
   end
+end
+
+-- The speed slots beside a port's window. They are not a real inventory, so only a speed upgrade
+-- can ever go in: click with one in hand to add it, click a filled slot with an empty hand to take
+-- it back.
+function M.on_gui_click(player, event)
+  local element = event.element
+  local index = element.valid and element.tags and element.tags.imf_port_speed
+  if not index then return end
+  local port = player.opened_gui_type == defines.gui_type.entity and player.opened
+  if not (port and port.valid and (port.name == IMPORTER or port.name == EXPORTER)) then return end
+  local cards = storage.rs.port_speed[port.unit_number] or 0
+  local cursor = player.cursor_stack
+  if not cursor then return end
+  if cursor.valid_for_read then
+    if cursor.name ~= SPEED_UPGRADE then
+      player.create_local_flying_text{text = {"imf.rs-only-speed"}, create_at_cursor = true}
+      return
+    elseif cards >= MAX_SPEED_UPGRADES then
+      player.create_local_flying_text{text = {"imf.rs-speed-full"}, create_at_cursor = true}
+      return
+    end
+    cursor.count = cursor.count - 1
+    cards = cards + 1
+  elseif cards > 0 then
+    cursor.set_stack{name = SPEED_UPGRADE, count = 1}
+    cards = cards - 1
+  end
+  storage.rs.port_speed[port.unit_number] = cards > 0 and cards or nil
+  show_filters(player, port)
 end
 
 function M.on_gui_elem_changed(player, element)
@@ -693,6 +760,8 @@ function M.on_built(entity)
     storage.rs.ports[entity.unit_number] = entity
   elseif entity.name == LOGISTIC then
     storage.rs.logistic[entity.unit_number] = entity
+  elseif entity.name == DRIVE then
+    storage.rs.all_drives[entity.unit_number] = entity
   else
     return false
   end
@@ -703,6 +772,7 @@ function M.update()
   local rs = storage.rs
   local online = {}          -- interface unit_number -> true
   local counted_drives = {}  -- drive unit_number -> true
+  local counted_ports = {}
   local networks = {}        -- surface index -> {slots, force, position}
   local ranges = {}          -- controller unit_number -> its reach in tiles
   local online_drives = {}   -- drive unit_number -> drive, for drives in range of a powered controller
@@ -729,6 +799,14 @@ function M.update()
         end
       end
       local kw = shared.rs.base_kw + #interfaces * shared.rs.interface_kw + slots / 1000 * shared.rs.kw_per_1000_items
+      -- speed upgrades in importers and exporters are paid for here
+      for _, port in pairs(ports) do
+        local cards = rs.port_speed[port.unit_number]
+        if cards and not counted_ports[port.unit_number] then
+          counted_ports[port.unit_number] = true
+          kw = kw + shared.rs.port_kw * (2 ^ cards - 1)
+        end
+      end
       controller.power_usage = kw * 1000 / 60
       local powered = controller.energy > 0
       if powered then
@@ -815,6 +893,36 @@ function M.update()
     local selected = player.selected
     if (rs.range_shown and rs.range_shown[player.index]) or (selected and selected.name == CONTROLLER) then
       M.show_range(player)
+    end
+  end
+
+  -- Disk drives hold storage disks and nothing else: anything else is handed back.
+  for unit_number, drive in pairs(rs.all_drives) do
+    if not drive.valid then
+      rs.all_drives[unit_number] = nil
+    else
+      local inventory = drive.get_inventory(defines.inventory.chest)
+      if not inventory.is_empty() then
+        for index = 1, #inventory do
+          local stack = inventory[index]
+          if stack.valid_for_read and not DISK_SLOTS[stack.name] then
+            -- back to whoever has the drive open, else onto the ground beside it
+            for _, player in pairs(game.connected_players) do
+              if stack.valid_for_read and player.opened_gui_type == defines.gui_type.entity and player.opened == drive then
+                local moved = player.insert(stack)
+                if moved > 0 then
+                  player.create_local_flying_text{text = {"imf.rs-only-disks"}, position = drive.position}
+                  if moved >= stack.count then stack.clear() else stack.count = stack.count - moved end
+                end
+              end
+            end
+            if stack.valid_for_read then
+              drive.surface.spill_item_stack{position = drive.position, stack = stack, enable_looted = true, force = drive.force}
+              stack.clear()
+            end
+          end
+        end
+      end
     end
   end
 

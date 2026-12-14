@@ -14,6 +14,7 @@ return
     kw_per_1000_items = 5, -- per 1000 items of disk capacity
     port_kw = 30,      -- drawn from the grid by each importer or exporter
     port_items = 12,   -- items an importer or exporter moves per half second
+    max_speed_upgrades = 4, -- speed upgrades an importer or exporter takes; each doubles what it moves
     extra_filters = 10, -- filter slots an importer or exporter has on top of an inserter's five
     drive_slots = 8,   -- disks a disk drive holds
     disks =
