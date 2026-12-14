@@ -94,7 +94,8 @@ do
     continuous_animation = true,
     radius_visualisation_specification =
     {
-      sprite = {filename = "__core__/graphics/arrows/underground-lines.png", width = 64, height = 64, tint = RS_TINT},
+      -- a flat colour, as the game's own range overlays use, so the square is evenly shaded
+      sprite = {filename = "__base__/graphics/entity/electric-mining-drill/electric-mining-drill-radius-visualization.png", width = 12, height = 12},
       distance = shared.rs.range
     },
     impact_category = "metal"
