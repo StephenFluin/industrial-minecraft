@@ -3,6 +3,7 @@ Version: 0.17.0
 Date: 2026-12-13
   Features:
     - Storage speed upgrade: open an importer or exporter and click one of its four speed slots with the card in hand. Each card doubles what it moves (24, 48, 96, 192, 384 items a second) and adds to the storage controller's power draw. Mining the importer or exporter gives the cards back.
+    - The logistic storage interface supplies construction robots as well: items for ghosts and tile ghosts, for entities marked for upgrade, and for module requests are put out for them from storage.
   Changes:
     - Devices only take what belongs in them. An importer's or exporter's speed slots accept only speed upgrades, a controller's slots only range upgrades, and a disk drive hands back anything that is not a storage disk.
 ---------------------------------------------------------------------------------------------------

@@ -93,7 +93,8 @@ the vanilla reactor's neighbour bonus.
 5. Optional robots. Place a **Logistic storage interface** inside a roboport's logistic area and within range of the
    controller. Robots treat it as a storage chest: what they drop off goes into the network, and when a requester
    chest or a player asks for something the robots cannot find elsewhere, the network puts it there for them to
-   collect. It does not supply construction robots building ghosts.
+   collect. It supplies construction robots the same way: items for ghosts, tile ghosts, upgrades and module
+   requests inside the roboports' construction area.
 
 To move more, fit **Storage speed upgrades**: open an importer or exporter and click one of its four speed slots
 with the card in hand. Each card doubles what it moves, from 24 items a second up to 384, and adds to the controller's

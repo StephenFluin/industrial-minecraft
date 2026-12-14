@@ -203,6 +203,60 @@ local function store(network, stack)
   return moved
 end
 
+-- What construction robots in a robot network need: items for ghosts and tile ghosts, for
+-- entities marked for upgrade, and for module and fuel requests. Looked up at most once a second
+-- for each robot network, over the area its roboports cover, and capped so a huge blueprint cannot
+-- stall the game.
+local GHOST_LIMIT = 2000
+local function construction_needs(robots)
+  storage.rs.construction = storage.rs.construction or {}
+  local cached = storage.rs.construction[robots.network_id]
+  if cached and game.tick - cached.tick < 60 then return cached.needs end
+  local needs = {}
+  local function need(name, quality, count)
+    if not (name and prototypes.item[name]) then return end
+    quality = quality or "normal"
+    local key = name .. "/" .. quality
+    local entry = needs[key] or {name = name, quality = quality, count = 0}
+    entry.count = entry.count + count
+    needs[key] = entry
+  end
+  local left, top, right, bottom, surface
+  for _, cell in pairs(robots.cells) do
+    local radius = cell.construction_radius
+    local owner = cell.owner
+    if radius > 0 and owner.valid and not cell.mobile then
+      local pos = owner.position
+      surface = owner.surface
+      left, top = math.min(left or pos.x - radius, pos.x - radius), math.min(top or pos.y - radius, pos.y - radius)
+      right, bottom = math.max(right or pos.x + radius, pos.x + radius), math.max(bottom or pos.y + radius, pos.y + radius)
+    end
+  end
+  if surface then
+    local area = {{left, top}, {right, bottom}}
+    local force = robots.force
+    for _, ghost in pairs(surface.find_entities_filtered{type = {"entity-ghost", "tile-ghost"}, area = area, force = force, limit = GHOST_LIMIT}) do
+      local item = ghost.ghost_prototype.items_to_place_this
+      item = item and item[1]
+      if item then need(item.name, ghost.quality and ghost.quality.name, item.count) end
+      if ghost.type == "entity-ghost" then
+        for _, request in pairs(ghost.item_requests) do need(request.name, request.quality, request.count) end
+      end
+    end
+    for _, proxy in pairs(surface.find_entities_filtered{type = "item-request-proxy", area = area, force = force, limit = GHOST_LIMIT}) do
+      for _, request in pairs(proxy.item_requests) do need(request.name, request.quality, request.count) end
+    end
+    for _, entity in pairs(surface.find_entities_filtered{to_be_upgraded = true, area = area, force = force, limit = GHOST_LIMIT}) do
+      local target, quality = entity.get_upgrade_target()
+      local item = target and target.items_to_place_this
+      item = item and item[1]
+      if item then need(item.name, quality and quality.name, item.count) end
+    end
+  end
+  storage.rs.construction[robots.network_id] = {tick = game.tick, needs = needs}
+  return needs
+end
+
 -- What a robot network is asking for and cannot supply: "name/quality" -> {name, quality, count}.
 -- A request counts for what its owner does not have and no robot is already bringing.
 local function unmet_requests(robots)
@@ -228,6 +282,12 @@ local function unmet_requests(robots)
         end
       end
     end
+  end
+  -- what construction robots need, on top of the requests
+  for key, entry in pairs(construction_needs(robots)) do
+    local total = unmet[key] or {name = entry.name, quality = entry.quality, count = 0}
+    total.count = total.count + entry.count
+    unmet[key] = total
   end
   return unmet
 end
