@@ -298,7 +298,10 @@ for index, disk in ipairs(shared.rs.disks) do
   if index == 1 then
     recipe(name, nil, 3, {i("imf-quartz-enriched-iron", 4), i("imf-glass", 2), i("imf-basic-processor", 1)})
   else
-    recipe(name, nil, 3, {i(previous, 3), i(index > 2 and "imf-advanced-processor" or "imf-basic-processor", index > 3 and 2 or 1)})
+    local ingredients = {i(previous, 3), i(index > 2 and "imf-advanced-processor" or "imf-basic-processor", index > 3 and 2 or 1)}
+    -- from 256k up, processing units too: one more for each tier
+    if index > 4 then ingredients[#ingredients + 1] = i("processing-unit", index - 4) end
+    recipe(name, nil, 3, ingredients)
   end
   previous = name
 end
@@ -370,6 +373,34 @@ data:extend({
       count = 250,
       ingredients = {{"automation-science-pack", 1}, {"logistic-science-pack", 1}, {"chemical-science-pack", 1}},
       time = 30
+    }
+  },
+  {
+    type = "technology",
+    name = "imf-refined-storage-3",
+    icons = {{icon = "__base__/graphics/technology/logistic-system.png", icon_size = 256, tint = {r = 1.0, g = 0.55, b = 0.35}}},
+    effects = unlock("imf-storage-disk-256k", "imf-storage-disk-1024k"),
+    prerequisites = {"imf-refined-storage-2", "processing-unit", "production-science-pack"},
+    unit =
+    {
+      count = 400,
+      ingredients = {{"automation-science-pack", 1}, {"logistic-science-pack", 1}, {"chemical-science-pack", 1},
+        {"production-science-pack", 1}},
+      time = 45
+    }
+  },
+  {
+    type = "technology",
+    name = "imf-refined-storage-4",
+    icons = {{icon = "__base__/graphics/technology/logistic-system.png", icon_size = 256, tint = {r = 0.47, g = 0.94, b = 0.9}}},
+    effects = unlock("imf-storage-disk-4096k", "imf-storage-disk-16384k"),
+    prerequisites = {"imf-refined-storage-3", "utility-science-pack"},
+    unit =
+    {
+      count = 600,
+      ingredients = {{"automation-science-pack", 1}, {"logistic-science-pack", 1}, {"chemical-science-pack", 1},
+        {"production-science-pack", 1}, {"utility-science-pack", 1}},
+      time = 60
     }
   }
 })

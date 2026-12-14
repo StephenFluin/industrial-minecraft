@@ -3,6 +3,7 @@ Version: 0.17.0
 Date: 2026-12-13
   Features:
     - Storage speed upgrade: open an importer or exporter and click one of its four speed slots with the card in hand. Each card doubles what it moves (24, 48, 96, 192, 384 items a second) and adds to the storage controller's power draw. Mining the importer or exporter gives the cards back.
+    - Four larger storage disks: 256k, 1024k, 4096k and 16384k, each made from three of the disk below plus processing units. Refined storage 3 (purple science) unlocks the first two and Refined storage 4 (yellow science) the last two.
     - The logistic storage interface supplies construction robots as well: items for ghosts and tile ghosts, for entities marked for upgrade, and for module requests are put out for them from storage.
   Changes:
     - Solar panels make more power: the basic panel makes 40 kW, up from 20 kW, and each Powah tier makes three times the one below it (120 kW, 360 kW, 1.08 MW, 3.24 MW and 9.72 MW for Hardened to Nitro).

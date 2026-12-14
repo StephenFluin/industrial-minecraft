@@ -207,7 +207,8 @@ def main():
     flux_block("flux-point", "point", (110, 255, 140))
     flux_block("flux-storage", "storage", (190, 110, 255))
     shadow("flux-block", 224, 176, (18, 60, 142, 162))
-    for tier, tint in {"1k": (215, 225, 245), "4k": (110, 230, 140), "16k": (100, 180, 255), "64k": (205, 130, 255)}.items():
+    for tier, tint in {"1k": (215, 225, 245), "4k": (110, 230, 140), "16k": (100, 180, 255), "64k": (205, 130, 255),
+                       "256k": (255, 170, 80), "1024k": (255, 95, 95), "4096k": (255, 215, 70), "16384k": (120, 240, 230)}.items():
         storage_disk(tier, tint)
     energizing_orb()
 
