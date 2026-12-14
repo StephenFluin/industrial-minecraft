@@ -27,9 +27,16 @@ local function quality_level(name)
   return quality and quality.level or 0
 end
 
--- Totals by item and quality, in the game's own item order (group, subgroup, item), so a button
--- keeps its place while counts change.
-local function totals(inventory, search)
+-- How a player has chosen to sort the window: "standard" (the game's own item order) or "count".
+local function sort_mode(player)
+  local modes = storage.rs.view_sort
+  return modes and modes[player.index] or "standard"
+end
+
+-- Totals by item and quality. Standard order is the game's own (group, subgroup, item, quality), so
+-- a button keeps its place while counts change; by quantity puts the largest first, with standard
+-- order between equal counts.
+local function totals(inventory, search, mode)
   local list = {}
   for _, item in pairs(inventory.get_contents()) do
     local proto = prototypes.item[item.name]
@@ -41,6 +48,7 @@ local function totals(inventory, search)
     end
   end
   table.sort(list, function(a, b)
+    if mode == "count" and a.count ~= b.count then return a.count > b.count end
     for i = 1, 4 do
       if a.sort[i] ~= b.sort[i] then return a.sort[i] < b.sort[i] end
     end
@@ -53,9 +61,9 @@ local function key_of(name, quality) return name .. "/" .. (quality or "normal")
 
 -- Bring a grid of item buttons in line with `items` without rebuilding it. A button is only
 -- created when its item appears and destroyed when it is gone; otherwise just its count and
--- tooltip change. Rebuilding would destroy the button under the mouse between press and release,
--- and the game would drop the click. `first` is the index of the first item button (after any
--- fixed buttons at the start of the grid).
+-- tooltip change, and it is moved into place by swapping. Rebuilding would destroy the button
+-- under the mouse between press and release, and the game would drop the click. `first` is the
+-- index of the first item button (after any fixed buttons at the start of the grid).
 local function sync(grid, items, kind, tooltip_key, first)
   local existing = {}
   for _, child in pairs(grid.children) do
@@ -77,15 +85,17 @@ local function sync(grid, items, kind, tooltip_key, first)
     local button = existing[key_of(item.name, item.quality)]
     local tooltip = {tooltip_key, item.proto.localised_name, util.format_number(item.count), item.proto.stack_size}
     if not button then
-      grid.add{
+      button = grid.add{
         type = "sprite-button", sprite = "item/" .. item.name, number = item.count, style = "slot_button",
-        quality = item.quality ~= "normal" and item.quality or nil, tooltip = tooltip, index = first + index - 1,
+        quality = item.quality ~= "normal" and item.quality or nil, tooltip = tooltip,
         tags = {imf_view = kind, item = item.name, quality = item.quality}
       }
     elseif button.number ~= item.count then
       button.number = item.count
       button.tooltip = tooltip
     end
+    local at, want = button.get_index_in_parent(), first + index - 1
+    if at ~= want then grid.swap_children(at, want) end
   end
 end
 
@@ -99,7 +109,8 @@ local function refresh(player)
   local inventory, capacity, used = network.inventory(interface)
   -- the player's own items, one button per kind
   local main = player.get_main_inventory()
-  sync(frame.panes.mine.scroll.grid, main and totals(main, "") or {}, "mine", "imf.rs-view-mine", 1)
+  local mode = sort_mode(player)
+  sync(frame.panes.mine.scroll.grid, main and totals(main, "", mode) or {}, "mine", "imf.rs-view-mine", 1)
   local grid = body.scroll.grid
   if not inventory then
     grid.clear()
@@ -114,7 +125,7 @@ local function refresh(player)
     grid.add{type = "sprite-button", name = "imf_view_store", sprite = "utility/import", style = "slot_button",
       tooltip = {"imf.rs-view-store"}, tags = {imf_view = "store"}, index = 1}
   end
-  sync(grid, totals(inventory, view.search or ""), "item", "imf.rs-view-item", 2)
+  sync(grid, totals(inventory, view.search or "", mode), "item", "imf.rs-view-item", 2)
 end
 
 local function open(player, interface)
@@ -154,6 +165,14 @@ local function open(player, interface)
   row.style.top_margin = 8
   row.add{type = "label", caption = {"imf.rs-view-search"}}
   row.add{type = "textfield", name = "imf_view_search", clear_and_focus_on_right_click = true}
+  local gap = row.add{type = "empty-widget"}
+  gap.style.horizontally_stretchable = true
+  row.add{type = "label", caption = {"imf.rs-view-sort"}}
+  row.add{
+    type = "switch", name = "imf_view_sort", tooltip = {"imf.rs-view-sort-tip"},
+    left_label_caption = {"imf.rs-view-sort-standard"}, right_label_caption = {"imf.rs-view-sort-count"},
+    switch_state = sort_mode(player) == "count" and "right" or "left"
+  }
   local scroll = body.add{type = "scroll-pane", name = "scroll", style = "deep_slots_scroll_pane"}
   scroll.style.top_margin = 8
   scroll.style.minimal_height = 40 * 6
@@ -255,6 +274,13 @@ function V.on_gui_text_changed(player, element)
     view.search = element.text:lower()
     refresh(player)
   end
+end
+
+function V.on_gui_switch_state_changed(player, element)
+  if element.name ~= "imf_view_sort" or not views()[player.index] then return end
+  storage.rs.view_sort = storage.rs.view_sort or {}
+  storage.rs.view_sort[player.index] = element.switch_state == "right" and "count" or nil
+  refresh(player)
 end
 
 function V.on_gui_click(player, event)

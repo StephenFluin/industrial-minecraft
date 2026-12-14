@@ -10,7 +10,7 @@ Date: 2026-12-13
     - Devices only take what belongs in them. An importer's or exporter's speed slots accept only speed upgrades, a controller's slots only range upgrades, and a disk drive hands back anything that is not a storage disk.
     - Crushing and smelting factories scale like Mekanism's factories: Basic, Advanced, Elite and Ultimate work at 3, 5, 7 and 9 times base speed, up from 2, 3, 4 and 6. Their power use and module slots are unchanged.
     - Storage disks draw a fixed amount of power each instead of 5 kW per 1,000 items: 5 kW for a 1k disk, doubling with each tier to 640 kW for a 16384k disk. Each tier holds four times as much for twice the power, so bigger disks cost less per item. A 4k disk now draws 10 kW (was 20), a 16k disk 20 kW (was 80) and a 64k disk 40 kW (was 320).
-    - The storage interface lists items in the game's own item order instead of largest count first, so a button stays in place when its count changes.
+    - The storage interface lists items in the game's own item order instead of largest count first, so a button stays in place when its count changes. A Sort switch beside the search box chooses between that and largest first, for both your inventory and the network; each player's choice is remembered.
   Bugfixes:
     - Clicks in the storage interface window are no longer lost. The window rebuilt every button twice a second and whenever your inventory changed, so a click that straddled a rebuild did nothing; it now only updates the counts.
     - Clicking in the window of a storage interface that is offline says why nothing happened instead of doing nothing.
