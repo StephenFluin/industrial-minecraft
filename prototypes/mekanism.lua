@@ -163,13 +163,13 @@ local MEK =
 
 local tiers =
 {
-  {id = "basic", speed = 2, slots = 2, crusher = "140kW", smelter = "170kW", tint = MEK.basic,
+  {id = "basic", speed = 3, slots = 2, crusher = "140kW", smelter = "170kW", tint = MEK.basic,
     alloy = {"imf-infused-alloy", 2}, circuit = {"imf-basic-control-circuit", 2}},
-  {id = "advanced", speed = 3, slots = 3, crusher = "200kW", smelter = "250kW", tint = MEK.advanced,
+  {id = "advanced", speed = 5, slots = 3, crusher = "200kW", smelter = "250kW", tint = MEK.advanced,
     alloy = {"imf-infused-alloy", 4}, circuit = {"imf-advanced-control-circuit", 2}},
-  {id = "elite", speed = 4, slots = 4, crusher = "260kW", smelter = "320kW", tint = MEK.elite,
+  {id = "elite", speed = 7, slots = 4, crusher = "260kW", smelter = "320kW", tint = MEK.elite,
     alloy = {"imf-reinforced-alloy", 4}, circuit = {"imf-elite-control-circuit", 2}},
-  {id = "ultimate", speed = 6, slots = 6, crusher = "380kW", smelter = "460kW", tint = MEK.ultimate,
+  {id = "ultimate", speed = 9, slots = 6, crusher = "380kW", smelter = "460kW", tint = MEK.ultimate,
     alloy = {"imf-atomic-alloy", 4}, circuit = {"imf-ultimate-control-circuit", 2}}
 }
 
