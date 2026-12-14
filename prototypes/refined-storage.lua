@@ -293,7 +293,7 @@ for index, disk in ipairs(shared.rs.disks) do
     subgroup = "imf-storage",
     order = "d" .. index,
     stack_size = 10,
-    localised_description = {"imf.disk-description", util.format_number(disk.items)}
+    localised_description = {"imf.disk-description", util.format_number(disk.items), tostring(disk.kw)}
   }
   if index == 1 then
     recipe(name, nil, 3, {i("imf-quartz-enriched-iron", 4), i("imf-glass", 2), i("imf-basic-processor", 1)})

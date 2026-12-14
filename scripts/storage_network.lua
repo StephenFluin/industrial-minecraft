@@ -29,7 +29,11 @@ local EXPORTER = "imf-storage-exporter"
 local PORT_ITEMS = shared.rs.port_items
 
 local DISK_SLOTS = {}
-for _, disk in ipairs(shared.rs.disks) do DISK_SLOTS["imf-storage-disk-" .. disk.id] = disk.items end
+local DISK_KW = {}   -- what each disk adds to its controller's draw
+for _, disk in ipairs(shared.rs.disks) do
+  DISK_SLOTS["imf-storage-disk-" .. disk.id] = disk.items
+  DISK_KW["imf-storage-disk-" .. disk.id] = disk.kw
+end
 
 local FACING =
 {
@@ -848,17 +852,19 @@ function M.update()
       local interfaces = surface.find_entities_filtered{name = {INTERFACE, LOGISTIC}, force = controller.force, area = area}
       local drives = surface.find_entities_filtered{name = DRIVE, force = controller.force, area = area}
       local ports = surface.find_entities_filtered{name = {IMPORTER, EXPORTER}, force = controller.force, area = area}
-      local slots = 0
+      local slots, disk_kw = 0, 0
       for _, drive in pairs(drives) do
         if not counted_drives[drive.unit_number] then
           counted_drives[drive.unit_number] = true
           local inventory = drive.get_inventory(defines.inventory.chest)
           for name, disk_slots in pairs(DISK_SLOTS) do
-            slots = slots + inventory.get_item_count(name) * disk_slots
+            local count = inventory.get_item_count(name)
+            slots = slots + count * disk_slots
+            disk_kw = disk_kw + count * DISK_KW[name]
           end
         end
       end
-      local kw = shared.rs.base_kw + #interfaces * shared.rs.interface_kw + slots / 1000 * shared.rs.kw_per_1000_items
+      local kw = shared.rs.base_kw + #interfaces * shared.rs.interface_kw + disk_kw
       -- speed upgrades in importers and exporters are paid for here
       for _, port in pairs(ports) do
         local cards = rs.port_speed[port.unit_number]

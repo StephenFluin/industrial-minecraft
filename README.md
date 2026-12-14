@@ -116,9 +116,10 @@ controller's range by 16 tiles, up to 104 tiles.
 | Disk | 1k | 4k | 16k | 64k | 256k | 1024k | 4096k | 16384k |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Items | 1,000 | 4,000 | 16,000 | 64,000 | 256,000 | 1,024,000 | 4,096,000 | 16,384,000 |
+| Power | 5 kW | 10 kW | 20 kW | 40 kW | 80 kW | 160 kW | 320 kW | 640 kW |
 | Science | red, green | red, green | + blue | + blue | + purple | + purple | + yellow | + yellow |
 
-Capacity is counted in items whatever their stack size, and there is no upper limit: add more disks and drives. The store holds up to 1,000 different kinds of item. The controller draws 100 kW plus 20 kW per interface and 5 kW per 1,000 items of capacity. Without a
+Capacity is counted in items whatever their stack size, and there is no upper limit: add more disks and drives. The store holds up to 1,000 different kinds of item. The controller draws 100 kW plus 20 kW per interface and the power of each disk in range: each tier holds four times as much as the one below for twice the power. Without a
 powered controller in range an interface shows nothing, but the items stay in the network until one comes back. Each surface
 has its own network. Components are quartz enriched iron (infuser) and processors.
 
