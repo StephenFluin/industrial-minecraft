@@ -3,6 +3,7 @@ Version: 0.16.0
 Date: 2026-12-13
   Graphics:
     - Every rendered building is lower, so its sprite stays close to the tiles it occupies instead of rising more than a tile above them. Three-tile machines now rise about 0.7 tiles above their footprint, down from about 1.3.
+    - Pointing at a storage controller that has range upgrades shades the extra range around the base square and outlines the full range.
     - Energized steel is a blue ingot with a lightning bolt and quartz enriched iron a grey ingot with quartz chips, so the two no longer look alike.
 ---------------------------------------------------------------------------------------------------
 Version: 0.15.0

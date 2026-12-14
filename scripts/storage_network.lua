@@ -463,6 +463,46 @@ local function show_filters(player, port)
   end
 end
 
+-- The game's own range overlay only knows the base range. While a player points at a controller
+-- with range upgrades, shade the extra band around it for that player.
+local function clear_range(player_index)
+  local shown = storage.rs.range_shown and storage.rs.range_shown[player_index]
+  if shown then
+    for _, object in pairs(shown.objects) do
+      if object.valid then object.destroy() end
+    end
+    storage.rs.range_shown[player_index] = nil
+  end
+end
+
+function M.show_range(player)
+  storage.rs.range_shown = storage.rs.range_shown or {}
+  local selected = player.selected
+  local controller = selected and selected.valid and selected.name == CONTROLLER and selected or nil
+  local range = controller and reach(controller) or RANGE
+  local shown = storage.rs.range_shown[player.index]
+  if shown and controller and shown.unit_number == controller.unit_number and shown.range == range then return end
+  clear_range(player.index)
+  if not controller or range <= RANGE then return end
+  local x, y = controller.position.x, controller.position.y
+  local objects = {}
+  local function band(left, top, right, bottom)
+    objects[#objects + 1] = rendering.draw_rectangle{
+      color = {0.16, 0.36, 0.33, 0.35}, filled = true, left_top = {x + left, y + top}, right_bottom = {x + right, y + bottom},
+      surface = controller.surface, players = {player}, draw_on_ground = true
+    }
+  end
+  band(-range, -range, range, -RANGE)   -- above the base square
+  band(-range, RANGE, range, range)     -- below
+  band(-range, -RANGE, -RANGE, RANGE)   -- left
+  band(RANGE, -RANGE, range, RANGE)     -- right
+  objects[#objects + 1] = rendering.draw_rectangle{
+    color = {0.3, 0.68, 0.62, 0.8}, filled = false, width = 3, left_top = {x - range, y - range},
+    right_bottom = {x + range, y + range}, surface = controller.surface, players = {player}, draw_on_ground = true
+  }
+  storage.rs.range_shown[player.index] = {unit_number = controller.unit_number, range = range, objects = objects}
+end
+
 -- A note beside the controller's upgrade slots.
 local function show_controller_note(player, slots)
   local frame = player.gui.relative.imf_controller_note
@@ -768,6 +808,13 @@ function M.update()
     end
   end
   M.view.update()
+  -- keep the shaded range in step while upgrades go in or out
+  for _, player in pairs(game.connected_players) do
+    local selected = player.selected
+    if (rs.range_shown and rs.range_shown[player.index]) or (selected and selected.name == CONTROLLER) then
+      M.show_range(player)
+    end
+  end
 
   -- Logistic interfaces: robots drop off into the network and pick up what is requested.
   local demands = {}
