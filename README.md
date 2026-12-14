@@ -166,13 +166,14 @@ when the local generators fall short. There is one flux network per force.
 ## Graphics
 
 - **Rendered from 3D models:** the Mekanism machines (crushers, smelters, infuser, ore washer, injection and
-  dissolution chambers, crystallizer), the essence farm and the storage network buildings. Each is a procedural
-  Blender model with weathered materials, rendered at Factorio's camera angle as a 32-frame loop. Separate layers
+  dissolution chambers, crystallizer), the essence farm, the storage network buildings, and Powah's energizing orb
+  and rods. Each is a procedural Blender model with weathered materials, rendered at Factorio's camera angle as a
+  32-frame loop. Separate layers
   hold the parts that take the tier or machine colour, and the machine's own light: lamps, screens, status lights
   and hot parts, with the light they throw on the rest of the model. That layer fades in while the machine works.
 - **Recoloured base-game shapes:** generators, energy cells, solar panels, the quarry, lava pump and reactor keep
   the base building's shape, split into a material body and a tinted accent layer. Powah accents glow at night.
-- **Hand-drawn:** the energizing orb, energizing rods, wind turbine, flux blocks and item icons.
+- **Hand-drawn:** the wind turbine, flux blocks and item icons.
 
 ![The rendered machines, working](docs/animations.gif)
 ![Crusher and furnace, working, by day and night](docs/machines-day-night.png)

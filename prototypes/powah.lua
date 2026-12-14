@@ -79,7 +79,7 @@ component("imf-thermoelectric-plate", "f", {i("copper-plate", 2), i("imf-dielect
 ---------------------------------------------------------------------------
 do
   local tint = {r = 0.78, g = 0.6, b = 1.0}
-  local icons = {{icon = lib.icon("energizing-orb"), icon_size = 64}}
+  local icons = lib.rendered_icons("energizing-orb", nil, tint)
   local e = lib.derive("assembling-machine", "centrifuge", "imf-energizing-orb", icons)
   e.crafting_categories = {"imf-energizing"}
   e.crafting_speed = 1
@@ -98,37 +98,9 @@ do
     render_no_power_icon = false,
     render_no_network_icon = false
   }
-  -- Original art: a glass sphere over a pedestal, with a pulsing core while it works.
-  e.graphics_set =
-  {
-    animation =
-    {
-      layers =
-      {
-        {filename = lib.custom("energizing-orb-shadow"), width = 288, height = 160, scale = 0.5, shift = {0.5, -0.08}, draw_as_shadow = true},
-        {filename = lib.custom("energizing-orb"), width = 224, height = 256, scale = 0.5, shift = {0, -1}}
-      }
-    },
-    working_visualisations =
-    {
-      {
-        fadeout = true,
-        animation =
-        {
-          filename = lib.custom("energizing-orb-working"),
-          width = 224,
-          height = 256,
-          frame_count = 16,
-          line_length = 8,
-          animation_speed = 0.4,
-          scale = 0.5,
-          shift = {0, -1},
-          tint = tint,
-          draw_as_glow = true
-        }
-      }
-    }
-  }
+  -- Rendered from a 3D model (tools/render_machines.py): a glass sphere held over a plinth, with a crystal
+  -- core spinning in gimbal rings. The trim glows in the orb's colour; the core and arcs light up while it works.
+  e.graphics_set = lib.rendered_set("energizing-orb", nil, tint, true)
   e.icon_draw_specification = {shift = {0, -0.9}, scale = 0.8}
   new[#new + 1] = e
   new[#new + 1] = machine_item("imf-energizing-orb", "imf-powah-cells", "a[orb]", icons, 10)
@@ -265,9 +237,10 @@ end
 ---------------------------------------------------------------------------
 -- Energizing rods: draw power from the grid and beam it into a nearby orb.
 ---------------------------------------------------------------------------
-local function energizing_rod(tier_id, kw, order, ingredients)
+-- Rendered from a 3D model; the crystal on top takes the tier's colour and glows at night.
+local function energizing_rod(tier_id, kw, order, ingredients, tint)
   local name = "imf-" .. tier_id .. "-energizing-rod"
-  local icons = {{icon = lib.icon("energizing-rod-" .. tier_id), icon_size = 64}}
+  local icons = lib.rendered_icons("energizing-rod", nil, tint)
   new[#new + 1] =
   {
     type = "electric-energy-interface",
@@ -294,25 +267,19 @@ local function energizing_rod(tier_id, kw, order, ingredients)
       input_flow_limit = kw .. "kW",
       render_no_power_icon = true
     },
-    picture =
-    {
-      filename = "__industrial-minecraft__/graphics/entity/energizing-rod-" .. tier_id .. ".png",
-      width = 64,
-      height = 128,
-      scale = 0.5,
-      shift = {0, -0.6}
-    },
+    picture = lib.rendered("energizing-rod", nil, tint, true),
     impact_category = "metal"
   }
   new[#new + 1] = machine_item(name, "imf-powah-rods", order, icons, 50)
   new[#new + 1] = recipe(name, nil, 2, ingredients)
 end
 
-energizing_rod("starter", 250, "t0", {i("imf-dielectric-rod", 2), i("imf-basic-capacitor", 1), i("imf-glass", 1)})
+energizing_rod("starter", 250, "t0", {i("imf-dielectric-rod", 2), i("imf-basic-capacitor", 1), i("imf-glass", 1)},
+  {r = 0.7, g = 0.72, b = 0.78})
 do
   local previous = "imf-starter-energizing-rod"
   for index, tier in ipairs(tiers) do
-    energizing_rod(tier.id, tier.rod_kw, "t" .. index, {i(previous, 1), i("imf-" .. tier.id .. "-capacitor", 2)})
+    energizing_rod(tier.id, tier.rod_kw, "t" .. index, {i(previous, 1), i("imf-" .. tier.id .. "-capacitor", 2)}, tier.tint)
     previous = "imf-" .. tier.id .. "-energizing-rod"
   end
 end

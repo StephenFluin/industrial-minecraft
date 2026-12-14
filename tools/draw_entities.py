@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Hand-drawn entity art: energizing orb and flux blocks, plus storage disk icons.
+"""Hand-drawn entity art: flux blocks, plus storage disk icons. (The energizing orb and rods are rendered
+from 3D models by render_machines.py.)
 
 Each entity gets a body sheet, a white "-mask" sheet for the parts that are tinted (and usually
 glow) in Lua, a shadow, and icons baked from the same drawing.
@@ -119,72 +120,6 @@ def flux_block(name, kind, tint):
 
 
 # --------------------------------------------------------------------------
-# Energizing orb: a glass sphere held over a dark pedestal (Powah)
-# --------------------------------------------------------------------------
-def energizing_orb():
-    w, h = 224, 256
-    cx, cy, r = 112, 100, 68
-    body = new(w, h)
-    d = ImageDraw.Draw(body)
-    metal = (52, 50, 62)
-    # pedestal dish
-    d.ellipse(S(18, 150, 206, 246), fill=shade(metal, 0.5))
-    d.ellipse(S(18, 138, 206, 234), fill=shade(metal, 1.0), outline=shade(metal, 1.5), width=SS)
-    d.ellipse(S(44, 152, 180, 220), fill=shade(metal, 0.6), outline=shade(metal, 1.3), width=SS)
-    d.ellipse(S(72, 166, 152, 206), fill=(20, 18, 28, 255))
-    # four claws reaching up to the sphere
-    for sx in (-1, 1):
-        for back in (True, False):
-            bx = cx + sx * (78 if not back else 62)
-            by = 192 if not back else 158
-            tx, ty = cx + sx * (r - 6), cy + (34 if not back else 6)
-            d.line(S(bx, by, bx + sx * 10, (by + ty) / 2, tx, ty), fill=shade(metal, 0.7 if back else 1.25),
-                   width=7 * SS, joint="curve")
-            d.ellipse(S(tx - 6, ty - 6, tx + 6, ty + 6), fill=shade(metal, 1.6))
-    # glass sphere: faint fill, bright rim, highlight
-    glass = new(w, h)
-    g = ImageDraw.Draw(glass)
-    for k in range(24):
-        t = k / 23
-        rr = r * (1 - t * 0.9)
-        a = int(70 * (1 - t) ** 2 + 18)
-        g.ellipse(S(cx - rr, cy - rr, cx + rr, cy + rr), fill=(150, 165, 215, a))
-    g.ellipse(S(cx - r, cy - r, cx + r, cy + r), outline=(215, 225, 255, 230), width=2 * SS)
-    g.ellipse(S(cx - r + 3, cy - r + 3, cx + r - 3, cy + r - 3), outline=(120, 130, 190, 120), width=3 * SS)
-    g.pieslice(S(cx - r + 10, cy - r + 10, cx + r - 10, cy + r - 10), 200, 250, fill=(255, 255, 255, 70))
-    g.ellipse(S(cx - 34, cy - 44, cx - 16, cy - 30), fill=(255, 255, 255, 190))
-    body = Image.alpha_composite(body, glass)
-    down(body).save(ENTITY / "energizing-orb.png")
-
-    # working animation: a pulsing core with orbiting arcs
-    frames, cols = 16, 8
-    sheet = Image.new("RGBA", (w * cols, h * (frames // cols)), (0, 0, 0, 0))
-    for f in range(frames):
-        ph = 2 * math.pi * f / frames
-        img = new(w, h)
-        e = ImageDraw.Draw(img)
-        core = 20 + 6 * math.sin(ph)
-        for k in range(14):
-            t = k / 13
-            rr = core * (2.4 - 2.0 * t)
-            e.ellipse(S(cx - rr, cy - rr, cx + rr, cy + rr), fill=(255, 255, 255, int(18 + 237 * t ** 2.2)))
-        for k in range(3):
-            a0 = math.degrees(ph) + k * 120
-            rr = r - 14 - k * 6
-            e.arc(S(cx - rr, cy - rr * 0.55, cx + rr, cy + rr * 0.55), a0, a0 + 70, fill=(255, 255, 255, 235),
-                  width=3 * SS)
-            e.arc(S(cx - rr * 0.55, cy - rr, cx + rr * 0.55, cy + rr), -a0, -a0 + 50, fill=(255, 255, 255, 170),
-                  width=2 * SS)
-        img = Image.alpha_composite(img.filter(ImageFilter.GaussianBlur(2 * SS)), img)
-        sheet.paste(down(img), ((f % cols) * w, (f // cols) * h))
-    sheet.save(ENTITY / "energizing-orb-working.png")
-    shadow("energizing-orb", 288, 160, (40, 40, 200, 130))
-
-    still = sheet.crop((0, 0, w, h))
-    bake_icon("energizing-orb", body, still.resize((w * SS, h * SS)), (190, 150, 255))
-
-
-# --------------------------------------------------------------------------
 # Storage disks (items)
 # --------------------------------------------------------------------------
 def storage_disk(tier, tint):
@@ -210,7 +145,6 @@ def main():
     for tier, tint in {"1k": (215, 225, 245), "4k": (110, 230, 140), "16k": (100, 180, 255), "64k": (205, 130, 255),
                        "256k": (255, 170, 80), "1024k": (255, 95, 95), "4096k": (255, 215, 70), "16384k": (120, 240, 230)}.items():
         storage_disk(tier, tint)
-    energizing_orb()
 
 
 if __name__ == "__main__":

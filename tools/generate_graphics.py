@@ -308,39 +308,6 @@ def plate_icon(name, color, accent):
     return save_icon(drop_shadow(img), name)
 
 
-def energizing_rod(tier, color):
-    """Entity sprite (64x128, drawn at scale 0.5) and item icon for one rod tier."""
-    w, h = 64, 128
-    img = Image.new("RGBA", (w * SS, h * SS), (0, 0, 0, 0))
-    d = ImageDraw.Draw(img)
-    cx = w / 2
-    metal = (120, 125, 135)
-    d.ellipse([(cx - 22) * SS, 98 * SS, (cx + 22) * SS, 122 * SS], fill=(0, 0, 0, 90))
-    d.ellipse([(cx - 18) * SS, 98 * SS, (cx + 18) * SS, 118 * SS], fill=shade(metal, 0.6), outline=shade(metal, 0.35), width=2 * SS)
-    d.rectangle([(cx - 6) * SS, 44 * SS, (cx + 6) * SS, 108 * SS], fill=shade(metal, 0.9), outline=shade(metal, 0.4), width=SS)
-    d.rectangle([(cx - 4) * SS, 46 * SS, (cx - 1) * SS, 106 * SS], fill=shade(metal, 1.4))
-    for y in (60, 78, 94):
-        d.rectangle([(cx - 9) * SS, y * SS, (cx + 9) * SS, (y + 5) * SS], fill=shade(color, 0.7), outline=shade(color, 0.35), width=SS)
-    gem = [(cx, 6), (cx + 15, 28), (cx, 50), (cx - 15, 28)]
-    d.polygon([(x * SS, y * SS) for x, y in gem], fill=shade(color, 1.0), outline=shade(color, 0.45), width=2 * SS)
-    d.polygon([(cx * SS, 6 * SS), (cx * SS, 50 * SS), ((cx - 15) * SS, 28 * SS)], fill=shade(color, 1.3))
-    d.line([((cx - 6) * SS, 24 * SS), ((cx - 1) * SS, 16 * SS)], fill=(255, 255, 255, 230), width=2 * SS)
-    img = add_glow(img, color).resize((w, h), Image.LANCZOS)
-    img.save(ENTITY / f"energizing-rod-{tier}.png")
-    icon = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
-    small = img.resize((32, 64), Image.LANCZOS)
-    icon.paste(small, (16, 0), small)
-    icon.save(ICONS / f"energizing-rod-{tier}.png")
-
-
-ESSENCE = {
-    "inferium": (140, 190, 40), "prudentium": (40, 170, 70), "tertium": (235, 140, 40),
-    "imperium": (60, 130, 230), "supremium": (215, 50, 50),
-    "stone": (150, 150, 150), "wood": (150, 105, 60), "coal": (60, 60, 66), "copper": (215, 125, 80),
-    "iron": (170, 190, 210), "sulfur": (235, 215, 60), "uranium": (110, 235, 70),
-}
-
-
 def essence_icon(name, color):
     img = canvas(64)
     d = ImageDraw.Draw(img)
@@ -509,7 +476,6 @@ def main():
     for tier, color in MEK.items():
         circuit_icon(f"{tier}-control-circuit", color)
     for tier, color in POWAH.items():
-        energizing_rod(tier, color)
         capacitor_icon("basic-capacitor" if tier == "starter" else f"{tier}-capacitor", color)
     for kind, color in ESSENCE.items():
         essence_icon(f"{kind}-essence", color)

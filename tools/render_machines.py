@@ -55,6 +55,12 @@ MACHINES = {
     # 1x1 and rotatable: four frames, one per facing, in the order an inserter's platform sheet uses
     "importer": {"tiles": 1, "view": (2.5, 2.5), "target_z": 0.2, "columns": 4, "frames": 4, "turntable": (180, 90, 0, -90)},
     "exporter": {"tiles": 1, "view": (2.5, 2.5), "target_z": 0.2, "columns": 4, "frames": 4, "turntable": (180, 90, 0, -90)},
+    # Powah: the orb stands taller than its footprint ("rise"); the rod is one still, its crystal tinted per tier.
+    # "clean_accent": the accent parts are polished crystal and glowing trim, not weathered paint.
+    "energizing-orb": {"view": (5.0, 5.5), "target_z": 1.0, "columns": 8, "hot": (0.78, 0.6, 1.0), "glow": "anim",
+                       "rise": 0.95, "clean_accent": True},
+    "energizing-rod": {"tiles": 1, "view": (2.0, 2.5), "target_z": 0.75, "columns": 1, "frames": 1, "rise": 1.2,
+                       "clean_accent": True},
 }
 MODELS = ROOT / "models"
 
@@ -1639,7 +1645,106 @@ if bpy:
         box("status", (0.08, 0.08, 0.03), (0.26, -0.18, 0.3), m["led2"], 0.008)
         rod("grip", (-0.34, -0.32, 0.31), (-0.34, 0.2, 0.31), 0.014, m["steel"], 6)
 
-    BUILDERS = {"farm": build_farm, "controller": build_controller, "interface": build_interface,
+    # ---------------------------------------------------------------- energizing orb (Powah, 3x3)
+    def build_energizing_orb(m):
+        """A glass sphere held up by four claws over an octagonal plinth. Inside, a crystal core spins in two
+        gimbal rings and throws arcs at the glass; a copper-wound emitter under the sphere feeds it."""
+        rng = random.Random(7)
+        eighth = math.pi / 8
+        cylinder("plinth", 1.4, 0.2, (0, 0, 0.1), m["dark"], vertices=8, rotation=(0, 0, eighth), bevel=0.03)
+        cylinder("plinth-top", 1.18, 0.16, (0, 0, 0.28), m["casing"], vertices=8, rotation=(0, 0, eighth), bevel=0.03)
+        torus("trim", 1.02, 0.035, (0, 0, 0.37), m["accent"])
+        bolts("plinth-bolts", ring_points((0, 0, 0.205), 1.3, 16, start=eighth), m["steel"], 0.03, 0.02)
+        for k in range(8):   # vents round the plinth's sides
+            angle = 2 * math.pi * k / 8 + 2 * eighth
+            box("vent", (0.36, 0.04, 0.07), (math.cos(angle) * 1.31, math.sin(angle) * 1.31, 0.1), m["black"], 0.0,
+                rotation=(0, 0, angle + math.pi / 2))
+        # emitter: a steel drum wound with copper, a lens on top
+        cylinder("emitter", 0.42, 0.34, (0, 0, 0.52), m["steel"], bevel=0.02)
+        for k in range(3):
+            torus("coil", 0.44, 0.032, (0, 0, 0.42 + k * 0.08), m["copper"])
+        cylinder("emitter-cap", 0.34, 0.06, (0, 0, 0.72), m["dark"], bevel=0.015)
+        cylinder("lens", 0.24, 0.04, (0, 0, 0.76), m["hot"])
+        bolts("emitter-bolts", ring_points((0, 0, 0.755), 0.3, 8), m["brass"], 0.02, 0.015)
+        # the sphere and the claws that hold it at its widest. The game's view stretches height, so the
+        # glass is a little flattened to read as round on screen.
+        centre, radius, flat = Vector((0, 0, 1.5)), 0.86, 0.8
+
+        def on_glass(direction, gap=0.02):
+            d = direction.normalized()
+            return centre + d * (1 / math.sqrt((d.x ** 2 + d.y ** 2) / radius ** 2 + d.z ** 2 / (radius * flat) ** 2) + gap)
+
+        glass = material("glass-orb", (0.75, 0.7, 0.95), 0.0, 0.03)
+        # clear where you look straight through it, more solid towards the rim so the outline reads
+        facing = glass.node_tree.nodes.new("ShaderNodeLayerWeight")
+        facing.inputs["Blend"].default_value = 0.35
+        glass.node_tree.links.new(n_remap(glass.node_tree, facing.outputs["Facing"], 0.1, 0.55, 0.2, 1.0),
+                                  glass.node_tree.nodes["Principled BSDF"].inputs["Alpha"])
+        for k in range(4):
+            angle = math.pi / 4 + math.pi / 2 * k
+            out = Vector((math.cos(angle), math.sin(angle), 0))
+            foot = out * 1.0 + Vector((0, 0, 0.36))
+            tip = on_glass(out * 0.88 + Vector((0, 0, 0.42)))
+            pipe("claw", [foot, out * 1.22 + Vector((0, 0, 0.95)), out * 1.02 + Vector((0, 0, 1.6)), tip], 0.06, m["steel"],
+                 bend=0.25)
+            cylinder("claw-foot", 0.13, 0.1, tuple(foot + Vector((0, 0, 0.03))), m["dark"], vertices=6, bevel=0.01)
+            sphere("claw-knuckle", 0.085, tuple(out * 1.17 + Vector((0, 0, 1.1))), m["brass"])
+            sphere("claw-tip", 0.06, tuple(tip), m["brass"])
+            box("claw-gem", (0.09, 0.09, 0.09), tuple(foot + Vector((0, 0, 0.12))), m["accent"], 0.01, rotation=(rad(45), rad(35), angle))
+        sphere("glass", radius, tuple(centre), glass, scale=(1, 1, flat))
+        band = on_glass(Vector((1, 0, -1.1)), 0.0)
+        torus("glass-band", band.x, 0.022, (0, 0, band.z), m["brass"])
+        # core: a faceted crystal turning inside two gimbal rings, all seen through the glass
+        core = pivot("core", tuple(centre))
+        top_half = cone("core-top", 0.22, 0.28, tuple(centre + Vector((0, 0, 0.14))), m["hot"], vertices=6)
+        bottom_half = cone("core-bottom", 0.22, 0.28, tuple(centre - Vector((0, 0, 0.14))), m["hot"], vertices=6,
+                           rotation=(math.pi, 0, 0))
+        for part in (top_half, bottom_half):
+            parent(part, core)
+        spin(core, 2, 1 / 6)
+        outer = pivot("ring-outer", tuple(centre))
+        parent(torus("gimbal", 0.6, 0.022, tuple(centre), m["brass"], rotation=(rad(90), 0, 0)), outer)
+        spin(outer, 2, 1 / 2)
+        inner = pivot("ring-inner", tuple(centre))
+        parent(torus("gimbal", 0.46, 0.018, tuple(centre), m["tooth"], rotation=(0, rad(90), 0)), inner)
+        spin(inner, 2, -1 / 2)
+        rod("spindle", tuple(centre - Vector((0, 0, radius * flat))), tuple(centre - Vector((0, 0, 0.32))), 0.022, m["steel"], 8)
+        # arcs from the core to the inside of the glass, seen only in the glow sheet
+        for k, frames in enumerate(((2, 3), (7,), (11, 12), (16, 17), (21,), (25, 26), (29, 30))):
+            direction = Vector((rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(-0.6, 0.8))).normalized()
+            start, end = centre + direction * 0.24, on_glass(direction, -0.04)
+            points = [start] + [start.lerp(end, t) + Vector([rng.uniform(-0.06, 0.06) for _ in range(3)]) for t in (0.3, 0.6)] + [end]
+            flash(pipe("arc", points, 0.012, m["spark"], bend=0.01), lambda f, frames=frames: f in frames)
+        pivot("anchor", tuple(centre))   # where the rods' beams land (printed after lowering)
+
+    # ---------------------------------------------------------------- energizing rod (Powah, 1x1)
+    def build_energizing_rod(m):
+        """A coil housing on a bolted plate, a dielectric shaft through ceramic insulators, and a faceted
+        crystal held in a three-pronged claw. The crystal is the accent part: tinted per tier in Lua."""
+        box("plate", (0.66, 0.66, 0.07), (0, 0, 0.035), m["dark"], 0.02)
+        bolts("plate-bolts", [(sx * 0.26, sy * 0.26, 0.075) for sx in (-1, 1) for sy in (-1, 1)], m["steel"], 0.025, 0.02)
+        cylinder("housing", 0.19, 0.26, (0, 0, 0.2), m["casing"], bevel=0.015)
+        for k in range(3):
+            torus("coil", 0.2, 0.022, (0, 0, 0.12 + k * 0.06), m["copper"])
+        torus("housing-band", 0.18, 0.02, (0, 0, 0.33), m["accent"])
+        cylinder("shaft", 0.05, 0.92, (0, 0, 0.78), m["dark"], vertices=16)
+        for k in range(4):
+            z = 0.46 + k * 0.16
+            cylinder("insulator", 0.12 - k * 0.012, 0.035, (0, 0, z), m["white"], bevel=0.012)
+            cylinder("insulator-neck", 0.07, 0.05, (0, 0, z + 0.04), m["white"], vertices=16)
+        cylinder("collar", 0.085, 0.08, (0, 0, 1.25), m["steel"], bevel=0.01)
+        top = Vector((0, 0, 1.55))
+        for k in range(3):
+            angle = 2 * math.pi * k / 3 + 0.3
+            out = Vector((math.cos(angle), math.sin(angle), 0))
+            pipe("prong", [out * 0.07 + Vector((0, 0, 1.26)), out * 0.2 + Vector((0, 0, 1.4)), out * 0.13 + Vector((0, 0, 1.56))],
+                 0.02, m["brass"], bend=0.07)
+        cone("crystal-top", 0.17, 0.3, tuple(top + Vector((0, 0, 0.15))), m["accent"], vertices=4, rotation=(0, 0, rad(20)))
+        cone("crystal-bottom", 0.17, 0.22, tuple(top - Vector((0, 0, 0.11))), m["accent"], vertices=4, rotation=(math.pi, 0, rad(-20)))
+        pivot("anchor", tuple(top))   # where the beam leaves (printed after lowering)
+
+    BUILDERS = {"energizing-orb": build_energizing_orb, "energizing-rod": build_energizing_rod,
+                "farm": build_farm, "controller": build_controller, "interface": build_interface,
                 "disk-drive": build_disk_drive, "importer": lambda m: build_port(m, False),
                 "exporter": lambda m: build_port(m, True),
                 "crusher": build_crusher, "smelter": build_smelter, "infuser": build_infuser, "washer": build_washer,
@@ -1796,6 +1901,8 @@ if bpy:
         screen = (0.25, 0.9, 1.0)
 
         def accent(material_name, color):
+            if spec.get("clean_accent"):
+                return material(material_name, color, 0.0, 0.12)
             return worn(material(material_name, color, 0.2, 0.5), grime=0.3, rust=0.12, chips=0.5, chip_color=(0.3, 0.3, 0.3))
 
         m = {
@@ -1843,6 +1950,10 @@ if bpy:
         m["spark"].node_tree.nodes["Principled BSDF"].inputs["Alpha"].default_value = 0.0
         BUILDERS[name](m)
         lower(name, spec, scene, scene.camera)
+        anchor = scene.objects.get("anchor")
+        if anchor:
+            # in game, a point at height z over the entity's centre is drawn z tiles up the screen
+            print(f"IMF anchor {name}: x {anchor.location.x:.3f} screen offset {anchor.location.y - anchor.location.z:.3f}")
         machine_objects = [o for o in scene.objects if o.type in ("MESH", "CURVE")]
 
         if not preview:

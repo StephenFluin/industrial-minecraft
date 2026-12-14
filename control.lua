@@ -19,6 +19,10 @@ local ORB = "imf-energizing-orb"
 local ORB_INTERVAL = 10
 local ORB_RANGE = 4.5 -- rods within this many tiles (square) of the orb feed it
 local ORB_MAX_RODS = 6
+-- Where beams start and end, as screen offsets from the entity's position: the crystal on top of a rod and
+-- the core inside the orb's glass (printed by tools/render_machines.py when the models are rendered).
+local ROD_TIP = {0, -1.42}
+local ORB_CORE = {0, -1.38}
 local ROD_TIERS =
 {
   {id = "starter", kw = 250, color = {r = 0.7, g = 0.72, b = 0.78}},
@@ -233,12 +237,12 @@ local function update_orbs(event)
                 name = "imf-orb-beam",
                 position = rod.position,
                 source = rod,
-                source_offset = {0, -1.3},
-                target_position = {entity.position.x, entity.position.y - 0.6},
+                source_offset = ROD_TIP,
+                target_position = {entity.position.x, entity.position.y + ORB_CORE[2]},
                 duration = ORB_INTERVAL + 2
               }
               -- the rod's own colour: a soft wide line under a thin bright one, and a glow at its tip
-              local from, to = {entity = rod, offset = {0, -1.3}}, {entity = entity, offset = {0, -0.6}}
+              local from, to = {entity = rod, offset = ROD_TIP}, {entity = entity, offset = ORB_CORE}
               local c = tier.color
               rendering.draw_line{color = {c.r * 0.35, c.g * 0.35, c.b * 0.35, 0.35}, width = 5, from = from, to = to,
                 surface = entity.surface, time_to_live = ORB_INTERVAL + 1}
@@ -246,7 +250,7 @@ local function update_orbs(event)
                 surface = entity.surface, time_to_live = ORB_INTERVAL + 1}
               rendering.draw_light{
                 sprite = "utility/light_small", scale = 1.0, intensity = 0.45, color = tier.color,
-                target = {entity = rod, offset = {0, -1.3}}, surface = entity.surface, time_to_live = ORB_INTERVAL + 1
+                target = {entity = rod, offset = ROD_TIP}, surface = entity.surface, time_to_live = ORB_INTERVAL + 1
               }
               lit = tier.color
             end
@@ -257,7 +261,7 @@ local function update_orbs(event)
         -- the orb itself lights up while it is being fed
         rendering.draw_light{
           sprite = "utility/light_medium", scale = 1.0, intensity = 0.5, color = lit,
-          target = {entity = entity, offset = {0, -0.6}}, surface = entity.surface, time_to_live = ORB_INTERVAL + 1
+          target = {entity = entity, offset = ORB_CORE}, surface = entity.surface, time_to_live = ORB_INTERVAL + 1
         }
       end
       if added > 0 then entity.energy = entity.energy + added end
