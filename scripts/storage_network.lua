@@ -478,6 +478,18 @@ function M.migrate()
   end
 end
 
+-- For the interface window: the network's inventory as seen from an interface, with its
+-- capacity and used slots. Nil when the interface is offline or the network has no store.
+function M.inventory(interface)
+  if not interface.proxy_target_entity then return nil end
+  local inventory = vault_inventory(interface.surface, interface.force)
+  if not inventory then return nil end
+  return inventory, capacity_of(inventory), used_slots(inventory)
+end
+
+-- Put a stack into the network; returns how many went in.
+function M.store(inventory, stack) return store(inventory, stack) end
+
 function M.on_built(entity)
   if entity.name == CONTROLLER then
     storage.rs.controllers[entity.unit_number] = entity
@@ -605,6 +617,7 @@ function M.update()
       show_report(player, player.opened)
     end
   end
+  M.view.update()
 
   -- Importers and exporters.
   for unit_number, port in pairs(rs.ports) do
@@ -643,5 +656,8 @@ function M.update()
     end
   end
 end
+
+M.view = require("scripts.storage_view")
+M.view.init(M)
 
 return M

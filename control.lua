@@ -309,7 +309,20 @@ script.on_nth_tick(ORB_INTERVAL, function(event)
 end)
 script.on_nth_tick(storage_network.interval, storage_network.update)
 script.on_event(defines.events.on_gui_opened, function(event)
-  if event.entity then storage_network.on_gui_opened(game.get_player(event.player_index), event.entity) end
+  if event.entity then
+    local player = game.get_player(event.player_index)
+    storage_network.on_gui_opened(player, event.entity)
+    if event.entity.valid then storage_network.view.on_gui_opened(player, event.entity) end
+  end
+end)
+script.on_event(defines.events.on_gui_closed, function(event)
+  storage_network.view.on_gui_closed(game.get_player(event.player_index), event.element)
+end)
+script.on_event(defines.events.on_gui_click, function(event)
+  storage_network.view.on_gui_click(game.get_player(event.player_index), event)
+end)
+script.on_event(defines.events.on_gui_text_changed, function(event)
+  storage_network.view.on_gui_text_changed(game.get_player(event.player_index), event.element)
 end)
 script.on_event("imf-open-controller", function(event)
   storage_network.on_open_key(game.get_player(event.player_index))
@@ -354,6 +367,12 @@ end)
 
 remote.add_interface("industrial-minecraft", {
   get_wind = function() return storage.wind end,
+  -- For tests: act as if the player clicked an element of the storage interface window.
+  storage_view_click = function(player_index, element, modifiers)
+    local event = {element = element, button = defines.mouse_button_type.left}
+    for key, value in pairs(modifiers or {}) do event[key] = value end
+    storage_network.view.on_gui_click(game.get_player(player_index), event)
+  end,
   -- Extra filters of a storage importer or exporter: a list of item names, or nil to clear.
   set_port_extra_filters = function(port, names) storage_network.set_extra_filters(port, names) end,
   -- Stored flux energy in joules, by force index.

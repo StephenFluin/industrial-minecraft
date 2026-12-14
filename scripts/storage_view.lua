@@ -1,0 +1,229 @@
+-- The storage interface's window: one button per kind of item with its total count, instead of
+-- a grid of slots. Opening an interface opens this; the "Slots" button shows the plain chest view.
+local V = {}
+local util = require("util")
+
+local INTERFACE = "imf-storage-terminal"
+local FRAME = "imf_storage_view"
+local COLUMNS = 10
+
+local network   -- scripts.storage_network, set by V.init
+
+function V.init(storage_network) network = storage_network end
+
+local function views()
+  storage.rs.views = storage.rs.views or {}
+  return storage.rs.views
+end
+
+local function close(player)
+  local frame = player.gui.screen[FRAME]
+  if frame then frame.destroy() end
+  views()[player.index] = nil
+end
+
+-- Totals by item and quality, largest first.
+local function totals(inventory, search)
+  local list = {}
+  for _, item in pairs(inventory.get_contents()) do
+    local proto = prototypes.item[item.name]
+    if proto and (search == "" or item.name:gsub("-", " "):find(search, 1, true) or item.name:find(search, 1, true)) then
+      list[#list + 1] = {name = item.name, quality = item.quality or "normal", count = item.count, order = proto.order}
+    end
+  end
+  table.sort(list, function(a, b)
+    if a.count ~= b.count then return a.count > b.count end
+    if a.name ~= b.name then return a.name < b.name end
+    return a.quality < b.quality
+  end)
+  return list
+end
+
+local function refresh(player)
+  local view = views()[player.index]
+  local frame = player.gui.screen[FRAME]
+  if not (view and frame) then return end
+  local interface = view.interface
+  if not (interface and interface.valid) then close(player) return end
+  local body = frame.body
+  local inventory, capacity, used = network.inventory(interface)
+  local grid = body.scroll.grid
+  grid.clear()
+  if not inventory then
+    body.status.caption = interface.custom_status and interface.custom_status.label or {"imf.rs-view-empty"}
+    body.fill.value = 0
+    return
+  end
+  body.status.caption = {"imf.rs-view-status", used, capacity}
+  body.fill.value = capacity > 0 and math.min(1, used / capacity) or 1
+  body.fill.style.color = used >= capacity and {1, 0.25, 0.2} or (used >= capacity * 0.8 and {1, 0.8, 0.2} or {0.3, 0.85, 0.35})
+  grid.add{type = "sprite-button", name = "imf_view_store", sprite = "utility/import", style = "slot_button",
+    tooltip = {"imf.rs-view-store"}, tags = {imf_view = "store"}}
+  for _, item in ipairs(totals(inventory, view.search or "")) do
+    local proto = prototypes.item[item.name]
+    grid.add{
+      type = "sprite-button", sprite = "item/" .. item.name, number = item.count, style = "slot_button",
+      quality = item.quality ~= "normal" and item.quality or nil,
+      tooltip = {"imf.rs-view-item", proto.localised_name, util.format_number(item.count), proto.stack_size},
+      tags = {imf_view = "item", item = item.name, quality = item.quality}
+    }
+  end
+end
+
+local function open(player, interface)
+  close(player)
+  local frame = player.gui.screen.add{type = "frame", name = FRAME, direction = "vertical"}
+  local bar = frame.add{type = "flow", name = "bar", direction = "horizontal"}
+  bar.drag_target = frame
+  bar.add{type = "label", caption = {"entity-name.imf-storage-terminal"}, style = "frame_title", ignored_by_interaction = true}
+  local handle = bar.add{type = "empty-widget", style = "draggable_space_header", ignored_by_interaction = true}
+  handle.style.horizontally_stretchable = true
+  handle.style.height = 24
+  handle.style.minimal_width = 40
+  bar.add{type = "button", name = "imf_view_slots", caption = {"imf.rs-view-slots"}, tooltip = {"imf.rs-view-slots-tip"},
+    style = "frame_button", tags = {imf_view = "slots"}}.style.width = 60
+  bar.add{type = "sprite-button", name = "imf_view_close", sprite = "utility/close", style = "frame_action_button",
+    tags = {imf_view = "close"}}
+  local body = frame.add{type = "frame", name = "body", style = "inside_shallow_frame_with_padding", direction = "vertical"}
+  body.add{type = "label", name = "status"}
+  local fill = body.add{type = "progressbar", name = "fill"}
+  fill.style.horizontally_stretchable = true
+  local row = body.add{type = "flow", name = "row", direction = "horizontal"}
+  row.style.vertical_align = "center"
+  row.style.top_margin = 8
+  row.add{type = "label", caption = {"imf.rs-view-search"}}
+  row.add{type = "textfield", name = "imf_view_search", clear_and_focus_on_right_click = true}
+  local scroll = body.add{type = "scroll-pane", name = "scroll", style = "deep_slots_scroll_pane"}
+  scroll.style.top_margin = 8
+  scroll.style.minimal_height = 40 * 6
+  scroll.style.maximal_height = 40 * 12
+  scroll.style.minimal_width = 40 * COLUMNS + 12
+  scroll.add{type = "table", name = "grid", column_count = COLUMNS, style = "filter_slot_table"}
+  local hint = body.add{type = "label", caption = {"imf.rs-view-hint"}}
+  hint.style.single_line = false
+  hint.style.maximal_width = 40 * COLUMNS
+  hint.style.top_margin = 8
+  views()[player.index] = {interface = interface, search = ""}
+  frame.force_auto_center()
+  player.opened = frame
+  refresh(player)
+end
+
+-- Move up to `count` of an item out of the network into a stack or an inventory. Whole stacks are
+-- moved, so ammo counts, durability and spoilage are kept.
+local function withdraw(inventory, name, quality, count, cursor, into)
+  local moved = 0
+  for index = #inventory, 1, -1 do
+    if moved >= count then break end
+    local stack = inventory[index]
+    if stack.valid_for_read and stack.name == name and stack.quality.name == quality then
+      local want = math.min(stack.count, count - moved)
+      if cursor then
+        local before = cursor.valid_for_read and cursor.count or 0
+        cursor.transfer_stack(stack, want)
+        local got = (cursor.valid_for_read and cursor.count or 0) - before
+        moved = moved + got
+        if got < want then break end
+      elseif want == stack.count then
+        local got = into.insert(stack)
+        if got > 0 then
+          moved = moved + got
+          if got == stack.count then stack.clear() else stack.count = stack.count - got end
+        end
+        if got < want then break end
+      else
+        local got = into.insert{name = name, quality = quality, count = want}
+        if got > 0 then
+          stack.count = stack.count - got
+          moved = moved + got
+        end
+        if got < want then break end
+      end
+    end
+  end
+  inventory.sort_and_merge()
+  return moved
+end
+
+function V.on_gui_opened(player, entity)
+  if entity.name ~= INTERFACE then return end
+  local flags = storage.rs.slot_view or {}
+  if flags[player.index] then
+    flags[player.index] = nil   -- they asked for the plain chest view this once
+    return
+  end
+  open(player, entity)
+end
+
+function V.on_gui_closed(player, element)
+  if element and element.valid and element.name == FRAME then close(player) end
+end
+
+function V.on_gui_text_changed(player, element)
+  if element.name ~= "imf_view_search" then return end
+  local view = views()[player.index]
+  if view then
+    view.search = element.text:lower()
+    refresh(player)
+  end
+end
+
+function V.on_gui_click(player, event)
+  local element = event.element
+  local tags = element.valid and element.tags
+  local what = tags and tags.imf_view
+  if not what then return end
+  local view = views()[player.index]
+  if not view then return end
+  if what == "close" then close(player) return end
+  local interface = view.interface
+  if not (interface and interface.valid) then close(player) return end
+  if what == "slots" then
+    storage.rs.slot_view = storage.rs.slot_view or {}
+    storage.rs.slot_view[player.index] = true
+    close(player)
+    player.opened = interface
+    return
+  end
+  local inventory = network.inventory(interface)
+  if not inventory then return end
+  local cursor = player.cursor_stack
+  if cursor and cursor.valid_for_read then
+    -- an item in hand: store it, whichever button was clicked
+    if event.button == defines.mouse_button_type.left then
+      local moved = network.store(inventory, cursor)
+      if moved > 0 then
+        if moved >= cursor.count then cursor.clear() else cursor.count = cursor.count - moved end
+      else
+        player.create_local_flying_text{text = {"imf.rs-port-full"}, create_at_cursor = true}
+      end
+    end
+  elseif what == "item" and cursor and prototypes.item[tags.item] then
+    local size = prototypes.item[tags.item].stack_size
+    local main = player.get_main_inventory()
+    if event.control and main then
+      withdraw(inventory, tags.item, tags.quality, math.huge, nil, main)
+    elseif event.shift and main then
+      withdraw(inventory, tags.item, tags.quality, size, nil, main)
+    elseif event.button == defines.mouse_button_type.right then
+      withdraw(inventory, tags.item, tags.quality, math.max(1, math.floor(size / 2)), cursor)
+    else
+      withdraw(inventory, tags.item, tags.quality, size, cursor)
+    end
+  end
+  refresh(player)
+end
+
+-- Called after every network update.
+function V.update()
+  for player_index in pairs(views()) do
+    local player = game.get_player(player_index)
+    if player and player.connected and player.gui.screen[FRAME] then
+      refresh(player)
+    else
+      views()[player_index] = nil
+    end
+  end
+end
+
+return V

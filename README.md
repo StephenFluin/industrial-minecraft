@@ -76,9 +76,11 @@ the vanilla reactor's neighbour bonus.
 1. Place a **Storage controller** and give it power. Everything below must be within 40 tiles of it.
 2. Place a **Disk drive**, open it like a chest and put **storage disks** inside (up to 8). The disks set how many
    slots the network holds; with no disks the network is online but holds nothing.
-3. Place a **Storage interface** and open it: that is the network's inventory, with one slot for every slot the
-   disks provide. Every interface on the surface opens the same inventory, and inserters can use an interface like
-   a chest.
+3. Place a **Storage interface** and open it: that is the network's inventory, shown as one button per kind of
+   item with its total count. Click an item to take a stack (right-click for half, shift-click to send a stack to
+   your inventory, control-click to send all that fits) and click with an item in hand to store it. The **Slots**
+   button shows the plain chest view, one slot for every slot the disks provide. Every interface on the surface
+   opens the same inventory, and inserters can use an interface like a chest.
 4. Optional automation. Both are rotated to face a machine or chest, need power (30 kW each) and have the same
    controls as an inserter: five filter slots with whitelist or blacklist, and circuit or logistic conditions. A
    "More filters" panel beside the window adds ten more filter slots.

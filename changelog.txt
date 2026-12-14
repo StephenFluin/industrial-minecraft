@@ -1,4 +1,9 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.12.0
+Date: 2026-12-13
+  Features:
+    - The storage interface opens an item list instead of chest slots: one button per kind of item with its total count, a search box and a bar showing how many slots are in use. Click an item to take a stack, right-click for half a stack, shift-click to send a stack to your inventory, control-click to send all that fits. Click with an item in hand to store it. The "Slots" button shows the chest view.
+---------------------------------------------------------------------------------------------------
 Version: 0.11.0
 Date: 2026-12-13
   Features:
