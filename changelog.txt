@@ -1,4 +1,9 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.15.0
+Date: 2026-12-13
+  Features:
+    - The storage interface window shows your inventory beside the network's items. Click one of your items to store a stack, right-click for half a stack, control-click to store all of it.
+---------------------------------------------------------------------------------------------------
 Version: 0.14.0
 Date: 2026-12-13
   Features:

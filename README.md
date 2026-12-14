@@ -78,7 +78,8 @@ the vanilla reactor's neighbour bonus.
    items the network holds; with no disks the network is online but holds nothing.
 3. Place a **Storage interface** and open it: that is the network's inventory, shown as one button per kind of
    item with its total count. Click an item to take a stack (right-click for half, shift-click to send a stack to
-   your inventory, control-click to send all that fits) and click with an item in hand to store it. The **Chest**
+   your inventory, control-click to send all that fits) and click with an item in hand to store it. Your own inventory is shown beside it: click an item there to store a
+   stack, control-click to store all of it. The **Chest**
    button shows a plain chest view beside your inventory. Every interface on the surface
    opens the same inventory, and inserters can use an interface like a chest.
 4. Optional automation. Both are rotated to face a machine or chest, need power (30 kW each) and have the same

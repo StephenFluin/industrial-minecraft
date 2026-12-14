@@ -45,8 +45,23 @@ local function refresh(player)
   if not (view and frame) then return end
   local interface = view.interface
   if not (interface and interface.valid) then close(player) return end
-  local body = frame.body
+  local body = frame.panes.body
   local inventory, capacity, used = network.inventory(interface)
+  -- the player's own items, one button per kind
+  local mine = frame.panes.mine.scroll.grid
+  mine.clear()
+  local main = player.get_main_inventory()
+  if main then
+    for _, item in ipairs(totals(main, "")) do
+      local proto = prototypes.item[item.name]
+      mine.add{
+        type = "sprite-button", sprite = "item/" .. item.name, number = item.count, style = "slot_button",
+        quality = item.quality ~= "normal" and item.quality or nil,
+        tooltip = {"imf.rs-view-mine", proto.localised_name, util.format_number(item.count), proto.stack_size},
+        tags = {imf_view = "mine", item = item.name, quality = item.quality}
+      }
+    end
+  end
   local grid = body.scroll.grid
   grid.clear()
   if not inventory then
@@ -84,7 +99,21 @@ local function open(player, interface)
     style = "frame_button", tags = {imf_view = "slots"}}.style.width = 64
   bar.add{type = "sprite-button", name = "imf_view_close", sprite = "utility/close", style = "frame_action_button",
     tags = {imf_view = "close"}}
-  local body = frame.add{type = "frame", name = "body", style = "inside_shallow_frame_with_padding", direction = "vertical"}
+  local panes = frame.add{type = "flow", name = "panes", direction = "horizontal"}
+  panes.style.horizontal_spacing = 12
+  local mine = panes.add{type = "frame", name = "mine", style = "inside_shallow_frame_with_padding", direction = "vertical"}
+  mine.add{type = "label", caption = {"imf.rs-view-inventory"}, style = "caption_label"}
+  local mine_scroll = mine.add{type = "scroll-pane", name = "scroll", style = "deep_slots_scroll_pane"}
+  mine_scroll.style.top_margin = 8
+  mine_scroll.style.minimal_height = 40 * 6
+  mine_scroll.style.maximal_height = 40 * 14
+  mine_scroll.style.minimal_width = 40 * COLUMNS + 12
+  mine_scroll.add{type = "table", name = "grid", column_count = COLUMNS, style = "filter_slot_table"}
+  local mine_hint = mine.add{type = "label", caption = {"imf.rs-view-mine-hint"}}
+  mine_hint.style.single_line = false
+  mine_hint.style.maximal_width = 40 * COLUMNS
+  mine_hint.style.top_margin = 8
+  local body = panes.add{type = "frame", name = "body", style = "inside_shallow_frame_with_padding", direction = "vertical"}
   body.add{type = "label", name = "status"}
   local fill = body.add{type = "progressbar", name = "fill"}
   fill.style.horizontally_stretchable = true
@@ -145,6 +174,34 @@ local function withdraw(inventory, name, quality, count, cursor, into)
   return moved
 end
 
+-- Move up to `count` of an item from the player's inventory into the network.
+local function deposit(main, inventory, name, quality, count)
+  local moved = 0
+  for index = 1, #main do
+    if moved >= count then break end
+    local stack = main[index]
+    if stack.valid_for_read and stack.name == name and stack.quality.name == quality then
+      local want = math.min(stack.count, count - moved)
+      local got
+      if want == stack.count then
+        got = network.store(inventory, stack)
+      else
+        got = network.store(inventory, {name = name, quality = quality, count = want})
+      end
+      if got > 0 then
+        moved = moved + got
+        if got >= stack.count then stack.clear() else stack.count = stack.count - got end
+      end
+      if got < want then break end
+    end
+  end
+  return moved
+end
+
+function V.on_player_inventory_changed(player)
+  if views()[player.index] then refresh(player) end
+end
+
 function V.on_gui_opened(player, entity)
   if entity.name ~= INTERFACE and entity.name ~= "imf-logistic-interface" then return end
   local flags = storage.rs.slot_view or {}
@@ -197,6 +254,13 @@ function V.on_gui_click(player, event)
       else
         player.create_local_flying_text{text = {"imf.rs-port-full"}, create_at_cursor = true}
       end
+    end
+  elseif what == "mine" and prototypes.item[tags.item] and player.get_main_inventory() then
+    local size = prototypes.item[tags.item].stack_size
+    local count = event.control and math.huge or
+      (event.button == defines.mouse_button_type.right and math.max(1, math.floor(size / 2)) or size)
+    if deposit(player.get_main_inventory(), inventory, tags.item, tags.quality, count) == 0 then
+      player.create_local_flying_text{text = {"imf.rs-port-full"}, create_at_cursor = true}
     end
   elseif what == "item" and cursor and prototypes.item[tags.item] then
     local size = prototypes.item[tags.item].stack_size
