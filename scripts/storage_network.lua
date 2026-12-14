@@ -18,6 +18,7 @@ local RANGE = shared.rs.range
 local RANGE_UPGRADE = "imf-range-upgrade"
 local MAX_RANGE = RANGE + shared.rs.range_per_upgrade * shared.rs.max_range_upgrades
 local VAULT = "imf-storage-vault"
+local LOGISTIC = "imf-logistic-interface"   -- a storage chest robots use to reach the network
 local SLOTS = "imf-storage-controller-slots"
 
 local DRIVE = "imf-disk-drive"
@@ -37,7 +38,7 @@ local FACING =
 }
 local RED, YELLOW, GREEN = defines.entity_status_diode.red, defines.entity_status_diode.yellow, defines.entity_status_diode.green
 
-M.names = {CONTROLLER, INTERFACE, LEGACY_INTERFACE, IMPORTER, EXPORTER}
+M.names = {CONTROLLER, INTERFACE, LEGACY_INTERFACE, IMPORTER, EXPORTER, LOGISTIC}
 M.interval = 30
 
 function M.setup()
@@ -50,6 +51,8 @@ function M.setup()
   storage.rs.extra_filters = storage.rs.extra_filters or {}
   storage.rs.capacity = storage.rs.capacity or {}
   storage.rs.slots = storage.rs.slots or {}
+  storage.rs.logistic = storage.rs.logistic or {}
+  storage.rs.logistic_online = storage.rs.logistic_online or {}
 end
 
 function M.reset()
@@ -57,6 +60,7 @@ function M.reset()
   local vaults = storage.rs and storage.rs.vaults or {}
   local extra_filters = storage.rs and storage.rs.extra_filters or {}
   storage.rs = {controllers = {}, interfaces = {}, ports = {}, vaults = vaults, drives = {}, extra_filters = extra_filters,
+    logistic = {}, logistic_online = {},
     capacity = storage.rs and storage.rs.capacity or {}, slots = storage.rs and storage.rs.slots or {}}
 end
 
@@ -192,6 +196,93 @@ local function store(network, stack)
   end
   if moved >= room then network.set_bar(1) end
   return moved
+end
+
+-- What a robot network is asking for and cannot supply: "name/quality" -> {name, quality, count}.
+-- A request counts for what its owner does not have and no robot is already bringing.
+local function unmet_requests(robots)
+  local unmet = {}
+  for _, point in pairs(robots.requester_points) do
+    local owner = point.owner
+    if point.enabled and owner.valid then
+      local coming = {}
+      for _, item in pairs(point.targeted_items_deliver) do
+        coming[item.name .. "/" .. (item.quality or "normal")] = item.count
+      end
+      for _, filter in pairs(point.filters or {}) do
+        local name = filter.name
+        if name and prototypes.item[name] and filter.count > 0 then
+          local quality = filter.quality or "normal"
+          local key = name .. "/" .. quality
+          local short = filter.count - owner.get_item_count{name = name, quality = quality} - (coming[key] or 0)
+          if short > 0 then
+            local entry = unmet[key] or {name = name, quality = quality, count = 0}
+            entry.count = entry.count + short
+            unmet[key] = entry
+          end
+        end
+      end
+    end
+  end
+  return unmet
+end
+
+-- One logistic interface: keep in its chest only what robots are about to collect or the robot
+-- network is short of, and move everything else into the storage network.
+local function run_logistic(chest, network, demands)
+  local robots = chest.logistic_network
+  local inventory = chest.get_inventory(defines.inventory.chest)
+  local keep = {}   -- "name/quality" -> how many should be in the chest
+  if robots then
+    local unmet = demands[robots.network_id]
+    if not unmet then
+      unmet = unmet_requests(robots)
+      demands[robots.network_id] = unmet
+    end
+    for key, want in pairs(unmet) do
+      local item = {name = want.name, quality = want.quality}
+      local here = inventory.get_item_count(item)
+      local elsewhere = robots.get_item_count(item) - here
+      if want.count > elsewhere then keep[key] = want.count - elsewhere end
+    end
+    for _, point in pairs(chest.get_logistic_point()) do
+      for _, item in pairs(point.targeted_items_pickup) do
+        local key = item.name .. "/" .. (item.quality or "normal")
+        keep[key] = (keep[key] or 0) + item.count
+      end
+    end
+  end
+  -- drop-offs and leftovers go into the network
+  local full = false
+  for _, item in pairs(inventory.get_contents()) do
+    local quality = item.quality or "normal"
+    local key = item.name .. "/" .. quality
+    local extra = item.count - (keep[key] or 0)
+    if extra > 0 then
+      local moved = store(network, {name = item.name, quality = quality, count = extra})
+      if moved > 0 then inventory.remove{name = item.name, quality = quality, count = moved} end
+      if moved < extra then full = true end
+    end
+    keep[key] = nil   -- has enough
+    if extra < 0 then keep[key] = -extra end
+  end
+  -- stock what is still wanted
+  for key, count in pairs(keep) do
+    local name, quality = key:match("^(.*)/([^/]*)$")
+    local item = {name = name, quality = quality}
+    local available = math.min(count, network.get_item_count(item))
+    if available > 0 then
+      local moved = inventory.insert{name = name, quality = quality, count = available}
+      if moved > 0 then network.remove{name = name, quality = quality, count = moved} end
+    end
+  end
+  if not robots then
+    status(chest, YELLOW, "imf.rs-logistic-no-robots")
+  elseif full then
+    status(chest, RED, "imf.rs-port-full")
+  else
+    status(chest, GREEN, "imf.rs-logistic-working")
+  end
 end
 
 -- Returns true when something it wanted to take did not fit in the network.
@@ -502,7 +593,11 @@ end
 -- For the interface window: the network's inventory as seen from an interface, with its
 -- capacity and used slots. Nil when the interface is offline or the network has no store.
 function M.inventory(interface)
-  if not interface.proxy_target_entity then return nil end
+  if interface.name == LOGISTIC then
+    if not storage.rs.logistic_online[interface.unit_number] then return nil end
+  elseif not interface.proxy_target_entity then
+    return nil
+  end
   local inventory = vault_inventory(interface.surface, interface.force)
   if not inventory then return nil end
   return inventory, capacity_of(inventory), used_items(inventory)
@@ -522,6 +617,8 @@ function M.on_built(entity)
     convert(entity)   -- built from an old blueprint
   elseif entity.name == IMPORTER or entity.name == EXPORTER then
     storage.rs.ports[entity.unit_number] = entity
+  elseif entity.name == LOGISTIC then
+    storage.rs.logistic[entity.unit_number] = entity
   else
     return false
   end
@@ -544,7 +641,7 @@ function M.update()
       local range = reach(controller)
       ranges[unit_number] = range
       local area = {{pos.x - range, pos.y - range}, {pos.x + range, pos.y + range}}
-      local interfaces = surface.find_entities_filtered{name = INTERFACE, force = controller.force, area = area}
+      local interfaces = surface.find_entities_filtered{name = {INTERFACE, LOGISTIC}, force = controller.force, area = area}
       local drives = surface.find_entities_filtered{name = DRIVE, force = controller.force, area = area}
       local ports = surface.find_entities_filtered{name = {IMPORTER, EXPORTER}, force = controller.force, area = area}
       local slots = 0
@@ -639,6 +736,25 @@ function M.update()
     end
   end
   M.view.update()
+
+  -- Logistic interfaces: robots drop off into the network and pick up what is requested.
+  local demands = {}
+  rs.logistic_online = {}
+  for unit_number, chest in pairs(rs.logistic) do
+    if not chest.valid then
+      rs.logistic[unit_number] = nil
+    elseif not online[unit_number] then
+      status(chest, RED, "imf.rs-interface-offline")
+    else
+      rs.logistic_online[unit_number] = true
+      local network = vault_inventory(chest.surface, chest.force)
+      if not network or capacity_of(network) == 0 then
+        status(chest, YELLOW, "imf.rs-no-disks")
+      else
+        run_logistic(chest, network, demands)
+      end
+    end
+  end
 
   -- Importers and exporters.
   for unit_number, port in pairs(rs.ports) do

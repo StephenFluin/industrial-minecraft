@@ -1,4 +1,9 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.14.0
+Date: 2026-12-13
+  Features:
+    - Logistic storage interface: a storage chest that connects logistic robots to the storage network. What robots drop off there goes into storage, and when a requester chest or a player asks for something the robots cannot find elsewhere, it is put there for them to collect. It needs a storage controller in range and a roboport's logistic area, and opens the same item list as a storage interface.
+---------------------------------------------------------------------------------------------------
 Version: 0.13.0
 Date: 2026-12-13
   Changes:

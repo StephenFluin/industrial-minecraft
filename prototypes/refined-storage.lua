@@ -143,6 +143,24 @@ do
   placeable("imf-storage-interface", "b", icons)
   new[#new].place_result = "imf-storage-terminal"
 
+  -- Logistic storage interface: a storage chest for robots. The script sweeps what robots drop
+  -- off into the network, and stocks it with whatever the robot network is asking for.
+  do
+    local tint = {r = 1.0, g = 0.78, b = 0.3}
+    local logistic_icons = lib.rendered_icons("interface", nil, tint)
+    local chest = lib.derive("logistic-container", "storage-chest", "imf-logistic-interface", logistic_icons)
+    chest.inventory_size = 40
+    chest.animation = nil
+    chest.picture = lib.rendered("interface", nil, tint, true, true)
+    chest.max_health = legacy.max_health
+    chest.corpse = legacy.corpse
+    chest.dying_explosion = legacy.dying_explosion
+    new[#new + 1] = chest
+    placeable("imf-logistic-interface", "b2", logistic_icons)
+    recipe("imf-logistic-interface", nil, 5,
+      {i("imf-storage-interface", 1), i("imf-advanced-processor", 1), i("advanced-circuit", 2)})
+  end
+
   -- The hidden store. Each slot holds any amount of one item; the script limits the total.
   new[#new + 1] =
   {
@@ -320,7 +338,7 @@ data:extend({
     name = "imf-refined-storage-1",
     icons = {{icon = "__base__/graphics/technology/logistic-system.png", icon_size = 256, tint = RS_TINT}},
     effects = unlock("imf-quartz-enriched-iron", "imf-basic-processor", "imf-advanced-processor", "imf-storage-controller",
-      "imf-storage-interface", "imf-range-upgrade", "imf-disk-drive", "imf-storage-disk-1k", "imf-storage-disk-4k", "imf-storage-importer",
+      "imf-storage-interface", "imf-logistic-interface", "imf-range-upgrade", "imf-disk-drive", "imf-storage-disk-1k", "imf-storage-disk-4k", "imf-storage-importer",
       "imf-storage-exporter"),
     prerequisites = {"imf-factories-1", "advanced-circuit"},
     unit = {count = 150, ingredients = {{"automation-science-pack", 1}, {"logistic-science-pack", 1}}, time = 30}

@@ -75,7 +75,7 @@ local function open(player, interface)
   local frame = player.gui.screen.add{type = "frame", name = FRAME, direction = "vertical"}
   local bar = frame.add{type = "flow", name = "bar", direction = "horizontal"}
   bar.drag_target = frame
-  bar.add{type = "label", caption = {"entity-name.imf-storage-terminal"}, style = "frame_title", ignored_by_interaction = true}
+  bar.add{type = "label", caption = interface.localised_name, style = "frame_title", ignored_by_interaction = true}
   local handle = bar.add{type = "empty-widget", style = "draggable_space_header", ignored_by_interaction = true}
   handle.style.horizontally_stretchable = true
   handle.style.height = 24
@@ -146,7 +146,7 @@ local function withdraw(inventory, name, quality, count, cursor, into)
 end
 
 function V.on_gui_opened(player, entity)
-  if entity.name ~= INTERFACE then return end
+  if entity.name ~= INTERFACE and entity.name ~= "imf-logistic-interface" then return end
   local flags = storage.rs.slot_view or {}
   if flags[player.index] then
     flags[player.index] = nil   -- they asked for the plain chest view this once

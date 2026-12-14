@@ -88,6 +88,11 @@ the vanilla reactor's neighbour bonus.
    - **Storage exporter**: pushes the filtered items from the network into what it faces. It needs a filter. Machines
      are kept supplied for two crafts; chests are filled until full, so cap a chest with a circuit condition.
 
+5. Optional robots. Place a **Logistic storage interface** inside a roboport's logistic area and within range of the
+   controller. Robots treat it as a storage chest: what they drop off goes into the network, and when a requester
+   chest or a player asks for something the robots cannot find elsewhere, the network puts it there for them to
+   collect. It does not supply construction robots building ghosts.
+
 When the network is full nothing is lost: importers stop and the items stay where they are.
 
 ![Controller, disk drive, interfaces, importer and exporters](docs/storage-and-farms.png)
