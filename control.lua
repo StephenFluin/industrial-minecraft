@@ -311,6 +311,18 @@ script.on_nth_tick(storage_network.interval, storage_network.update)
 script.on_event(defines.events.on_gui_opened, function(event)
   if event.entity then storage_network.on_gui_opened(game.get_player(event.player_index), event.entity) end
 end)
+script.on_event("imf-open-controller", function(event)
+  storage_network.on_open_key(game.get_player(event.player_index))
+end)
+do
+  local controller = {{filter = "name", name = "imf-storage-controller"}}
+  local function removed(event) storage_network.on_removed(event.entity, event.buffer) end
+  script.on_event(defines.events.on_player_mined_entity, removed, controller)
+  script.on_event(defines.events.on_robot_mined_entity, removed, controller)
+  script.on_event(defines.events.on_space_platform_mined_entity, removed, controller)
+  script.on_event(defines.events.on_entity_died, removed, controller)
+  script.on_event(defines.events.script_raised_destroy, removed, controller)
+end
 script.on_event(defines.events.on_gui_elem_changed, function(event)
   storage_network.on_gui_elem_changed(game.get_player(event.player_index), event.element)
 end)

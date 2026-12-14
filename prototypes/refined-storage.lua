@@ -165,7 +165,28 @@ do
     }
   end
 
-  -- Range upgrade: a card that goes in a disk drive.
+  -- The controller's upgrade slots: a hidden container on top of it, opened with the open key.
+  new[#new + 1] =
+  {
+    type = "container",
+    name = "imf-storage-controller-slots",
+    localised_name = {"entity-name.imf-storage-controller"},
+    icons = lib.rendered_icons("controller", nil, RS_TINT),
+    hidden = true,
+    hidden_in_factoriopedia = true,
+    flags = {"not-on-map", "placeable-off-grid", "not-blueprintable", "not-deconstructable", "not-flammable",
+      "not-repairable", "not-upgradable", "not-in-kill-statistics", "hide-alt-info"},
+    selectable_in_game = false,
+    max_health = 1000,
+    collision_box = {{-0.1, -0.1}, {0.1, 0.1}},
+    collision_mask = {layers = {}},
+    inventory_size = shared.rs.max_range_upgrades,
+    inventory_type = "with_filters_and_bar",
+    picture = util.empty_sprite()
+  }
+  new[#new + 1] = {type = "custom-input", name = "imf-open-controller", key_sequence = "", linked_game_control = "open-gui"}
+
+  -- Range upgrade: a card that goes in the controller's slots.
   new[#new + 1] =
   {
     type = "item",
@@ -177,9 +198,9 @@ do
     },
     subgroup = "imf-storage",
     order = "d0",
-    stack_size = 10,
+    stack_size = 1,
     localised_description = {"imf.range-upgrade-description", tostring(shared.rs.range_per_upgrade),
-      tostring(shared.rs.max_range_upgrades), tostring(shared.rs.range)}
+      tostring(shared.rs.max_range_upgrades)}
   }
   recipe("imf-range-upgrade", nil, 5, {i("imf-advanced-processor", 2), i("imf-quartz-enriched-iron", 4), i("copper-cable", 10)})
   recipe("imf-storage-interface", nil, 3, {i("iron-chest", 1), i("imf-quartz-enriched-iron", 4), i("imf-basic-processor", 1)})

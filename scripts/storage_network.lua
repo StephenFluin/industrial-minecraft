@@ -19,6 +19,7 @@ local RANGE_UPGRADE = "imf-range-upgrade"
 local MAX_RANGE = RANGE + shared.rs.range_per_upgrade * shared.rs.max_range_upgrades
 local MAX_SLOTS = shared.rs.max_slots
 local STEP = shared.rs.slot_step
+local SLOTS = "imf-storage-controller-slots"
 
 local DRIVE = "imf-disk-drive"
 local IMPORTER = "imf-storage-importer"
@@ -49,6 +50,7 @@ function M.setup()
   storage.rs.drives = storage.rs.drives or {}
   storage.rs.extra_filters = storage.rs.extra_filters or {}
   storage.rs.capacity = storage.rs.capacity or {}
+  storage.rs.slots = storage.rs.slots or {}
 end
 
 function M.reset()
@@ -56,7 +58,7 @@ function M.reset()
   local vaults = storage.rs and storage.rs.vaults or {}
   local extra_filters = storage.rs and storage.rs.extra_filters or {}
   storage.rs = {controllers = {}, interfaces = {}, ports = {}, vaults = vaults, drives = {}, extra_filters = extra_filters,
-    capacity = storage.rs and storage.rs.capacity or {}}
+    capacity = storage.rs and storage.rs.capacity or {}, slots = storage.rs and storage.rs.slots or {}}
 end
 
 local function vault_key(surface, force) return surface.index .. ":" .. force.index end
@@ -234,15 +236,34 @@ local function run_exporter(port, target, network, allowed)
   end
 end
 
--- A controller reaches further for each range upgrade in a disk drive within its base range.
-local function reach(controller)
+-- Each controller has a hidden four-slot container on top of it that holds its range upgrades.
+-- Opening the controller opens that container.
+local function upgrade_slots(controller)
+  local slots = storage.rs.slots[controller.unit_number]
+  if slots and slots.valid then return slots end
+  slots = controller.surface.create_entity{name = SLOTS, position = controller.position, force = controller.force}
+  slots.destructible = false
+  local inventory = slots.get_inventory(defines.inventory.chest)
+  for index = 1, #inventory do inventory.set_filter(index, RANGE_UPGRADE) end
+  storage.rs.slots[controller.unit_number] = slots
+  -- 0.11.0 kept the upgrades in disk drives near the controller: bring those over
   local pos = controller.position
-  local upgrades = 0
   for _, drive in pairs(controller.surface.find_entities_filtered{
     name = DRIVE, force = controller.force, area = {{pos.x - RANGE, pos.y - RANGE}, {pos.x + RANGE, pos.y + RANGE}}
   }) do
-    upgrades = upgrades + drive.get_inventory(defines.inventory.chest).get_item_count(RANGE_UPGRADE)
+    local from = drive.get_inventory(defines.inventory.chest)
+    local count = from.get_item_count(RANGE_UPGRADE)
+    if count > 0 then
+      local moved = inventory.insert{name = RANGE_UPGRADE, count = count}
+      if moved > 0 then from.remove{name = RANGE_UPGRADE, count = moved} end
+    end
   end
+  return slots
+end
+
+-- A controller reaches further for each range upgrade in its slots.
+local function reach(controller)
+  local upgrades = upgrade_slots(controller).get_inventory(defines.inventory.chest).get_item_count(RANGE_UPGRADE)
   return RANGE + shared.rs.range_per_upgrade * math.min(upgrades, shared.rs.max_range_upgrades)
 end
 
@@ -286,8 +307,7 @@ local function show_report(player, drive)
     if controller.energy > 0 and math.abs(at.x - pos.x) <= range and math.abs(at.y - pos.y) <= range then online = true end
   end
   local disks, slots = disks_in(drive)
-  local upgrades = drive.get_inventory(defines.inventory.chest).get_item_count(RANGE_UPGRADE)
-  inner.r_drive.caption = upgrades > 0 and {"imf.rs-report-drive-upgrades", disks, slots, upgrades} or {"imf.rs-report-drive", disks, slots}
+  inner.r_drive.caption = {"imf.rs-report-drive", disks, slots}
   local stats = online and storage.rs.stats and storage.rs.stats[drive.surface.index]
   inner.r_state.caption = online and {"imf.rs-report-online"} or {"imf.rs-report-offline"}
   for _, name in ipairs({"r_rule", "r_network", "r_bar", "r_free"}) do inner[name].visible = stats ~= nil and stats ~= false end
@@ -334,8 +354,59 @@ local function show_filters(player, port)
   end
 end
 
+-- A note beside the controller's upgrade slots.
+local function show_controller_note(player, slots)
+  local frame = player.gui.relative.imf_controller_note
+  if not frame then
+    frame = player.gui.relative.add{
+      type = "frame", name = "imf_controller_note", caption = {"imf.rs-controller-title"}, direction = "vertical",
+      anchor = {gui = defines.relative_gui_type.container_gui, position = defines.relative_gui_position.right, name = SLOTS}
+    }
+    local inner = frame.add{type = "frame", name = "inner", style = "inside_shallow_frame_with_padding", direction = "vertical"}
+    inner.add{type = "label", name = "r_status"}
+    local note = inner.add{type = "label", name = "r_note", caption = {"imf.rs-controller-note",
+      shared.rs.range_per_upgrade, shared.rs.max_range_upgrades}}
+    note.style.single_line = false
+    note.style.maximal_width = 260
+    note.style.top_margin = 8
+  end
+  local status
+  for unit_number, candidate in pairs(storage.rs.slots) do
+    if candidate == slots then
+      local controller = storage.rs.controllers[unit_number]
+      status = controller and controller.valid and controller.custom_status
+    end
+  end
+  frame.inner.r_status.caption = status and status.label or ""
+end
+
+-- The controller has no window of its own: the open key on it opens its upgrade slots.
+function M.on_open_key(player)
+  local selected = player.selected
+  if not (selected and selected.valid and selected.name == CONTROLLER) then return end
+  if selected.force ~= player.force or not player.can_reach_entity(selected) then return end
+  if player.cursor_stack and player.cursor_stack.valid_for_read and player.cursor_stack.name ~= RANGE_UPGRADE then return end
+  player.opened = upgrade_slots(selected)
+end
+
+-- A controller was mined or destroyed: its upgrades go with it.
+function M.on_removed(entity, buffer)
+  if entity.name ~= CONTROLLER then return end
+  local slots = storage.rs.slots[entity.unit_number]
+  storage.rs.slots[entity.unit_number] = nil
+  if not (slots and slots.valid) then return end
+  local inventory = slots.get_inventory(defines.inventory.chest)
+  local count = inventory.get_item_count(RANGE_UPGRADE)
+  if count > 0 then
+    local left = count - (buffer and buffer.insert{name = RANGE_UPGRADE, count = count} or 0)
+    if left > 0 then entity.surface.spill_item_stack{position = entity.position, stack = {name = RANGE_UPGRADE, count = left}} end
+  end
+  slots.destroy()
+end
+
 function M.on_gui_opened(player, entity)
   if not (player and entity and entity.valid) then return end
+  if entity.name == SLOTS then show_controller_note(player, entity) return end
   if entity.name == DRIVE then
     show_report(player, entity)
   elseif entity.name == IMPORTER or entity.name == EXPORTER then
@@ -410,6 +481,7 @@ end
 function M.on_built(entity)
   if entity.name == CONTROLLER then
     storage.rs.controllers[entity.unit_number] = entity
+    upgrade_slots(entity)
   elseif entity.name == INTERFACE then
     storage.rs.interfaces[entity.unit_number] = entity
     park(entity)

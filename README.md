@@ -94,8 +94,8 @@ Hover a controller, interface, disk drive, importer or exporter to see why it is
 range, no disks, network full, nothing in front, no items chosen). Opening a disk drive shows a storage report: what
 its disks provide and how full the network is.
 
-To reach further, put **Storage range upgrades** in a disk drive within 40 tiles of a controller. Each one extends
-that controller's range by 16 tiles, up to four (104 tiles).
+To reach further, open the controller and put **Storage range upgrades** in its four slots. Each one extends that
+controller's range by 16 tiles, up to 104 tiles.
 
 | Disk | 1k | 4k | 16k | 64k |
 | --- | --- | --- | --- | --- |
