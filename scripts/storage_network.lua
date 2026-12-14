@@ -1,20 +1,24 @@
 -- Refined Storage: one shared inventory per surface.
 --
--- Every storage interface is a linked container. An interface within range
--- of a powered controller is switched onto the surface's shared link; any
--- other interface is parked on a private, locked link. The storage disks
--- inside disk drives in range of powered controllers decide how many slots
--- of the shared inventory may be filled (the inventory bar). Importers and
--- exporters in range move items between the network and whatever they face.
+-- The items live in a hidden container (the "vault") that has exactly as many
+-- slots as the storage disks in range of powered controllers provide; when
+-- that changes, the vault is swapped for one of the right size. Every storage
+-- interface is a proxy container: within range of a powered controller it
+-- points at the vault, otherwise at nothing. Importers and exporters in range
+-- move items between the vault and whatever they face. Range upgrades in a
+-- disk drive within a controller's base range extend that controller's reach.
 local shared = require("shared")
 
 local M = {}
 
 local CONTROLLER = "imf-storage-controller"
-local INTERFACE = "imf-storage-interface"
+local INTERFACE = "imf-storage-terminal"
+local LEGACY_INTERFACE = "imf-storage-interface"   -- the linked chest used up to 0.10
 local RANGE = shared.rs.range
+local RANGE_UPGRADE = "imf-range-upgrade"
+local MAX_RANGE = RANGE + shared.rs.range_per_upgrade * shared.rs.max_range_upgrades
 local MAX_SLOTS = shared.rs.max_slots
-local OFFLINE_BASE = 0x40000000
+local STEP = shared.rs.slot_step
 
 local DRIVE = "imf-disk-drive"
 local IMPORTER = "imf-storage-importer"
@@ -33,7 +37,7 @@ local FACING =
 }
 local RED, YELLOW, GREEN = defines.entity_status_diode.red, defines.entity_status_diode.yellow, defines.entity_status_diode.green
 
-M.names = {CONTROLLER, INTERFACE, IMPORTER, EXPORTER}
+M.names = {CONTROLLER, INTERFACE, LEGACY_INTERFACE, IMPORTER, EXPORTER}
 M.interval = 30
 
 function M.setup()
@@ -41,15 +45,76 @@ function M.setup()
   storage.rs.controllers = storage.rs.controllers or {}
   storage.rs.interfaces = storage.rs.interfaces or {}
   storage.rs.ports = storage.rs.ports or {}
+  storage.rs.vaults = storage.rs.vaults or {}
+  storage.rs.drives = storage.rs.drives or {}
+  storage.rs.extra_filters = storage.rs.extra_filters or {}
+  storage.rs.capacity = storage.rs.capacity or {}
 end
 
 function M.reset()
-  storage.rs = {controllers = {}, interfaces = {}, ports = {}}
+  -- the vaults hold the items, so they are kept
+  local vaults = storage.rs and storage.rs.vaults or {}
+  local extra_filters = storage.rs and storage.rs.extra_filters or {}
+  storage.rs = {controllers = {}, interfaces = {}, ports = {}, vaults = vaults, drives = {}, extra_filters = extra_filters,
+    capacity = storage.rs and storage.rs.capacity or {}}
+end
+
+local function vault_key(surface, force) return surface.index .. ":" .. force.index end
+
+-- The network's store on this surface: its inventory and the hidden container that holds it.
+local function vault_inventory(surface, force)
+  local vault = storage.rs.vaults[vault_key(surface, force)]
+  if vault and vault.valid then return vault.get_inventory(defines.inventory.chest), vault end
+end
+
+local function used_slots(inventory)
+  return #inventory - inventory.count_empty_stacks(true, true)
+end
+
+-- Give the store exactly `capacity` slots, by swapping the hidden container for one of that size
+-- and moving the items across. It never shrinks below what it holds: while it holds more than the
+-- capacity, importers add nothing. With no capacity and no items there is no store.
+local function fit_vault(surface, force, capacity, position)
+  local key = vault_key(surface, force)
+  local inventory, vault = vault_inventory(surface, force)
+  local used = inventory and used_slots(inventory) or 0
+  if capacity == 0 and used == 0 then
+    if vault then vault.destroy() end
+    storage.rs.vaults[key] = nil
+    storage.rs.capacity[key] = nil
+    return nil
+  end
+  local size = math.min(MAX_SLOTS, math.max(STEP, math.ceil(math.max(capacity, used) / STEP) * STEP))
+  if not vault or #inventory ~= size then
+    local new = surface.create_entity{name = "imf-storage-vault-" .. size, position = vault and vault.position or position, force = force}
+    new.destructible = false
+    local target = new.get_inventory(defines.inventory.chest)
+    if vault then
+      local slot = 1
+      for index = 1, #inventory do
+        if inventory[index].valid_for_read then
+          target[slot].swap_stack(inventory[index])
+          slot = slot + 1
+        end
+      end
+      vault.destroy()
+    end
+    vault, inventory = new, target
+    storage.rs.vaults[key] = vault
+  end
+  storage.rs.capacity[key] = capacity
+  return vault
+end
+
+local function point_at(interface, vault)
+  if interface.proxy_target_entity ~= vault then
+    interface.proxy_target_entity = vault
+    if vault then interface.proxy_target_inventory = defines.inventory.chest end
+  end
 end
 
 local function park(interface)
-  interface.link_id = OFFLINE_BASE + interface.unit_number % OFFLINE_BASE
-  interface.operable = false
+  point_at(interface, nil)
   interface.custom_status = {diode = RED, label = {"imf.rs-interface-offline"}}
 end
 
@@ -65,6 +130,10 @@ local function read_filters(port)
       local filter = port.get_filter(index)
       if filter and filter.name then list[#list + 1] = filter end
     end
+  end
+  -- the engine allows an inserter five filters; the rest are kept by this script
+  for _, name in pairs(storage.rs.extra_filters[port.unit_number] or {}) do
+    if prototypes.item[name] then list[#list + 1] = {name = name} end
   end
   local blacklist = port.inserter_filter_mode == "blacklist"
   local function allowed(name, quality)
@@ -86,27 +155,23 @@ local function find_target(port)
   local facing = FACING[port.direction] or FACING[defines.direction.north]
   local position = {port.position.x + facing[1], port.position.y + facing[2]}
   for _, entity in pairs(port.surface.find_entities_filtered{position = position, force = port.force}) do
-    if entity.name ~= INTERFACE and entity.name ~= DRIVE and entity.get_output_inventory() then return entity end
+    if entity.name ~= INTERFACE and entity.name ~= DRIVE and not entity.name:find("^imf%-storage%-vault%-")
+      and entity.get_output_inventory() then
+      return entity
+    end
   end
 end
 
--- Insert into the shared inventory without going past the capacity bar.
+-- How many slots the disks give the network this inventory belongs to.
+local function capacity_of(network)
+  local vault = network.entity_owner
+  return vault and storage.rs.capacity[vault_key(vault.surface, vault.force)] or 0
+end
+
+-- Insert into the shared inventory. Nothing goes in while it holds more than the disks allow.
 local function store(network, stack)
-  if network.get_bar() > #network then return network.insert(stack) end
-  local limit = network.get_bar() - 1
-  local size = prototypes.item[stack.name].stack_size
-  local room = 0
-  for index = 1, limit do
-    local slot = network[index]
-    if not slot.valid_for_read then
-      room = room + size
-    elseif slot.name == stack.name and slot.quality.name == stack.quality then
-      room = room + size - slot.count
-    end
-    if room >= stack.count then break end
-  end
-  if room <= 0 then return 0 end
-  return network.insert{name = stack.name, quality = stack.quality, count = math.min(room, stack.count)}
+  if used_slots(network) > capacity_of(network) then return 0 end
+  return network.insert(stack)
 end
 
 -- Returns true when something it wanted to take did not fit in the network.
@@ -169,6 +234,18 @@ local function run_exporter(port, target, network, allowed)
   end
 end
 
+-- A controller reaches further for each range upgrade in a disk drive within its base range.
+local function reach(controller)
+  local pos = controller.position
+  local upgrades = 0
+  for _, drive in pairs(controller.surface.find_entities_filtered{
+    name = DRIVE, force = controller.force, area = {{pos.x - RANGE, pos.y - RANGE}, {pos.x + RANGE, pos.y + RANGE}}
+  }) do
+    upgrades = upgrades + drive.get_inventory(defines.inventory.chest).get_item_count(RANGE_UPGRADE)
+  end
+  return RANGE + shared.rs.range_per_upgrade * math.min(upgrades, shared.rs.max_range_upgrades)
+end
+
 local function disks_in(drive)
   local inventory = drive.get_inventory(defines.inventory.chest)
   local disks, slots = 0, 0
@@ -202,12 +279,15 @@ local function show_report(player, drive)
   local pos = drive.position
   local online = false
   for _, controller in pairs(drive.surface.find_entities_filtered{
-    name = CONTROLLER, force = drive.force, area = {{pos.x - RANGE, pos.y - RANGE}, {pos.x + RANGE, pos.y + RANGE}}
+    name = CONTROLLER, force = drive.force, area = {{pos.x - MAX_RANGE, pos.y - MAX_RANGE}, {pos.x + MAX_RANGE, pos.y + MAX_RANGE}}
   }) do
-    if controller.energy > 0 then online = true end
+    local range = storage.rs.ranges and storage.rs.ranges[controller.unit_number] or RANGE
+    local at = controller.position
+    if controller.energy > 0 and math.abs(at.x - pos.x) <= range and math.abs(at.y - pos.y) <= range then online = true end
   end
   local disks, slots = disks_in(drive)
-  inner.r_drive.caption = {"imf.rs-report-drive", disks, slots}
+  local upgrades = drive.get_inventory(defines.inventory.chest).get_item_count(RANGE_UPGRADE)
+  inner.r_drive.caption = upgrades > 0 and {"imf.rs-report-drive-upgrades", disks, slots, upgrades} or {"imf.rs-report-drive", disks, slots}
   local stats = online and storage.rs.stats and storage.rs.stats[drive.surface.index]
   inner.r_state.caption = online and {"imf.rs-report-online"} or {"imf.rs-report-offline"}
   for _, name in ipairs({"r_rule", "r_network", "r_bar", "r_free"}) do inner[name].visible = stats ~= nil and stats ~= false end
@@ -226,8 +306,105 @@ local function show_report(player, drive)
   end
 end
 
+local EXTRA_FILTERS = shared.rs.extra_filters
+
+-- Ten more filter slots beside an importer's or exporter's window.
+local function show_filters(player, port)
+  local frame = player.gui.relative.imf_port_filters
+  if not frame then
+    frame = player.gui.relative.add{
+      type = "frame", name = "imf_port_filters", caption = {"imf.rs-filters-title"}, direction = "vertical",
+      anchor = {gui = defines.relative_gui_type.inserter_gui, position = defines.relative_gui_position.right, names = {IMPORTER, EXPORTER}}
+    }
+    local inner = frame.add{type = "frame", name = "inner", style = "inside_shallow_frame_with_padding", direction = "vertical"}
+    local grid = inner.add{type = "table", name = "grid", column_count = 5, style = "filter_slot_table"}
+    for index = 1, EXTRA_FILTERS do
+      grid.add{type = "choose-elem-button", name = "imf_filter_" .. index, elem_type = "item", style = "slot_button",
+        tags = {imf_port_filter = index}}
+    end
+    local note = inner.add{type = "label", name = "note", caption = {"imf.rs-filters-note"}}
+    note.style.single_line = false
+    note.style.maximal_width = 220
+    note.style.top_margin = 8
+  end
+  local chosen = storage.rs.extra_filters[port.unit_number] or {}
+  for index = 1, EXTRA_FILTERS do
+    local name = chosen[index]
+    frame.inner.grid["imf_filter_" .. index].elem_value = name and prototypes.item[name] and name or nil
+  end
+end
+
 function M.on_gui_opened(player, entity)
-  if player and entity and entity.valid and entity.name == DRIVE then show_report(player, entity) end
+  if not (player and entity and entity.valid) then return end
+  if entity.name == DRIVE then
+    show_report(player, entity)
+  elseif entity.name == IMPORTER or entity.name == EXPORTER then
+    show_filters(player, entity)
+  end
+end
+
+function M.on_gui_elem_changed(player, element)
+  local index = element.tags and element.tags.imf_port_filter
+  local port = index and player.opened_gui_type == defines.gui_type.entity and player.opened
+  if not (port and port.valid and (port.name == IMPORTER or port.name == EXPORTER)) then return end
+  local chosen = storage.rs.extra_filters[port.unit_number] or {}
+  chosen[index] = element.elem_value
+  storage.rs.extra_filters[port.unit_number] = next(chosen) and chosen or nil
+end
+
+-- For other mods and tests: set a port's extra filters to a list of item names.
+function M.set_extra_filters(port, names)
+  if port and port.valid and (port.name == IMPORTER or port.name == EXPORTER) then
+    storage.rs.extra_filters[port.unit_number] = names and next(names) and names or nil
+  end
+end
+
+-- Shift-click copy and paste carries the extra filters too.
+function M.on_settings_pasted(source, destination)
+  local function is_port(entity) return entity.name == IMPORTER or entity.name == EXPORTER end
+  if not (is_port(source) and is_port(destination)) then return end
+  local chosen = storage.rs.extra_filters[source.unit_number]
+  storage.rs.extra_filters[destination.unit_number] = chosen and table.deepcopy(chosen) or nil
+end
+
+-- 0.11: swap every old linked-chest interface for a terminal, and move what the surface's shared
+-- linked inventory held into the new store.
+local function convert(old)
+  local surface = old.surface
+  do
+    do
+      local force, position = old.force, old.position
+      local linked = force.get_linked_inventory(LEGACY_INTERFACE, surface.index)
+      if linked and not linked.is_empty() then
+        local target = fit_vault(surface, force, used_slots(linked), position).get_inventory(defines.inventory.chest)
+        local slot = 1
+        for index = 1, #linked do
+          if linked[index].valid_for_read then
+            while target[slot].valid_for_read do slot = slot + 1 end
+            target[slot].swap_stack(linked[index])
+          end
+        end
+      end
+      -- keep circuit wires
+      local wires = {}
+      for id, connector in pairs(old.get_wire_connectors(false)) do
+        for _, connection in pairs(connector.connections) do wires[#wires + 1] = {id, connection.target} end
+      end
+      old.destroy()
+      local new = surface.create_entity{name = INTERFACE, position = position, force = force, raise_built = true}
+      if new then
+        for _, wire in pairs(wires) do
+          pcall(function() new.get_wire_connector(wire[1], true).connect_to(wire[2], false) end)
+        end
+      end
+    end
+  end
+end
+
+function M.migrate()
+  for _, surface in pairs(game.surfaces) do
+    for _, old in pairs(surface.find_entities_filtered{name = LEGACY_INTERFACE}) do convert(old) end
+  end
 end
 
 function M.on_built(entity)
@@ -236,6 +413,8 @@ function M.on_built(entity)
   elseif entity.name == INTERFACE then
     storage.rs.interfaces[entity.unit_number] = entity
     park(entity)
+  elseif entity.name == LEGACY_INTERFACE then
+    convert(entity)   -- built from an old blueprint
   elseif entity.name == IMPORTER or entity.name == EXPORTER then
     storage.rs.ports[entity.unit_number] = entity
   else
@@ -248,7 +427,8 @@ function M.update()
   local rs = storage.rs
   local online = {}          -- interface unit_number -> true
   local counted_drives = {}  -- drive unit_number -> true
-  local networks = {}        -- surface index -> {slots, interface, force}
+  local networks = {}        -- surface index -> {slots, force, position}
+  local ranges = {}          -- controller unit_number -> its reach in tiles
   local online_drives = {}   -- drive unit_number -> drive, for drives in range of a powered controller
 
   for unit_number, controller in pairs(rs.controllers) do
@@ -256,7 +436,9 @@ function M.update()
       rs.controllers[unit_number] = nil
     else
       local pos, surface = controller.position, controller.surface
-      local area = {{pos.x - RANGE, pos.y - RANGE}, {pos.x + RANGE, pos.y + RANGE}}
+      local range = reach(controller)
+      ranges[unit_number] = range
+      local area = {{pos.x - range, pos.y - range}, {pos.x + range, pos.y + range}}
       local interfaces = surface.find_entities_filtered{name = INTERFACE, force = controller.force, area = area}
       local drives = surface.find_entities_filtered{name = DRIVE, force = controller.force, area = area}
       local ports = surface.find_entities_filtered{name = {IMPORTER, EXPORTER}, force = controller.force, area = area}
@@ -274,21 +456,18 @@ function M.update()
       controller.power_usage = kw * 1000 / 60
       local powered = controller.energy > 0
       if powered then
-        local network = networks[surface.index] or {slots = 0, force = controller.force}
+        local network = networks[surface.index] or {slots = 0, force = controller.force, position = pos}
         networks[surface.index] = network
         network.slots = network.slots + slots
         for _, drive in pairs(drives) do online_drives[drive.unit_number] = drive end
-        for _, interface in pairs(interfaces) do
-          online[interface.unit_number] = true
-          network.interface = interface
-        end
+        for _, interface in pairs(interfaces) do online[interface.unit_number] = true end
         for _, port in pairs(ports) do online[port.unit_number] = true end
         if slots == 0 then
           controller.custom_status = {diode = YELLOW, label = {"imf.rs-no-disks"}}
         else
           controller.custom_status = {
             diode = GREEN,
-            label = {"imf.rs-online", #interfaces, slots, string.format("%.0f", kw)}
+            label = {"imf.rs-online", #interfaces, slots, string.format("%.0f", kw), range}
           }
         end
       else
@@ -297,44 +476,39 @@ function M.update()
     end
   end
 
+  rs.ranges = ranges
+
+  -- Capacity: the store has exactly as many slots as the disks provide.
+  local vaults = {}   -- surface index -> the store, where a powered network has capacity or items
+  for surface_index, network in pairs(networks) do
+    vaults[surface_index] = fit_vault(game.surfaces[surface_index], network.force, math.min(MAX_SLOTS, network.slots), network.position)
+  end
+
   for unit_number, interface in pairs(rs.interfaces) do
     if not interface.valid then
       rs.interfaces[unit_number] = nil
     elseif online[unit_number] then
-      local link = interface.surface.index
-      if interface.link_id ~= link then interface.link_id = link end
-      interface.operable = true
-      interface.custom_status = nil
-    elseif interface.operable then
-      park(interface)
-    end
-  end
-
-  -- Capacity: block every slot beyond what the drives provide.
-  for _, network in pairs(networks) do
-    if network.interface then
-      local inventory = network.interface.get_inventory(defines.inventory.chest)
-      if inventory and inventory.supports_bar() then
-        local slots = math.min(MAX_SLOTS, network.slots)
-        if slots >= #inventory then
-          inventory.set_bar()
-        else
-          inventory.set_bar(slots + 1)
-        end
+      local vault = vaults[interface.surface.index]
+      point_at(interface, vault)
+      if vault then
+        interface.custom_status = nil
+      else
+        interface.custom_status = {diode = YELLOW, label = {"imf.rs-no-disks"}}
       end
+    else
+      park(interface)
     end
   end
 
   -- How full each network is, for the disk drives' status line and report.
   local stats = {}
   for surface_index, network in pairs(networks) do
-    local inventory = network.force.get_linked_inventory(INTERFACE, surface_index)
+    local inventory = vault_inventory(game.surfaces[surface_index], network.force)
     local total = math.min(MAX_SLOTS, network.slots)
-    local used = inventory and math.min(total, #inventory - inventory.count_empty_stacks(true, true)) or 0
+    local used = inventory and math.min(total, used_slots(inventory)) or 0
     stats[surface_index] = {slots = total, used = used}
   end
   rs.stats = stats
-  rs.drives = rs.drives or {}
   for unit_number, drive in pairs(online_drives) do
     rs.drives[unit_number] = drive
     local network = stats[drive.surface.index]
@@ -364,6 +538,7 @@ function M.update()
   for unit_number, port in pairs(rs.ports) do
     if not port.valid then
       rs.ports[unit_number] = nil
+      rs.extra_filters[unit_number] = nil
     elseif port.energy <= 0 then
       status(port, RED, "imf.rs-port-no-power")
     elseif not online[unit_number] then
@@ -371,13 +546,11 @@ function M.update()
     elseif disabled(port) then
       status(port, YELLOW, "imf.rs-port-disabled")
     else
-      local network = port.force.get_linked_inventory(INTERFACE, port.surface.index)
+      local network = vault_inventory(port.surface, port.force)
       local target = find_target(port)
-      if not network then
-        status(port, YELLOW, "imf.rs-port-no-interface")
-      elseif not target then
+      if not target then
         status(port, YELLOW, "imf.rs-port-no-target")
-      elseif network.get_bar() <= 1 then
+      elseif not network or capacity_of(network) == 0 then
         -- no storage disks in range: the network cannot hold anything
         status(port, RED, "imf.rs-port-no-disks")
       elseif port.name == IMPORTER then

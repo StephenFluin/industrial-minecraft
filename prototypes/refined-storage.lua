@@ -109,15 +109,79 @@ end
 ---------------------------------------------------------------------------
 do
   local icons = lib.rendered_icons("interface", nil, RS_TINT)
-  local e = lib.derive("linked-container", "linked-chest", "imf-storage-interface", icons)
+  -- Up to 0.10 the interface was a linked chest with a fixed 480 slots, the unusable ones barred in
+  -- red. That prototype stays, hidden, so old saves load; the script swaps each one for a terminal.
+  local legacy = lib.derive("linked-container", "linked-chest", "imf-storage-interface", icons)
+  legacy.hidden = true
+  legacy.hidden_in_factoriopedia = true
+  legacy.gui_mode = "none"
+  legacy.inventory_size = shared.rs.max_slots
+  legacy.inventory_type = "with_bar"
+  legacy.picture = lib.rendered("interface", nil, RS_TINT, true, true)
+  legacy.placeable_by = {item = "imf-storage-interface", count = 1}
+  new[#new + 1] = legacy
+
+  -- The interface is a proxy onto the network's hidden store, which has exactly as many slots as
+  -- the disks provide.
+  local e = lib.derive("proxy-container", "proxy-container", "imf-storage-terminal", icons)
   e.hidden = nil
   e.hidden_in_factoriopedia = nil
-  e.gui_mode = "none"
-  e.inventory_size = shared.rs.max_slots
-  e.inventory_type = "with_bar"
+  e.flags = {"placeable-neutral", "player-creation"}
+  e.minable = {mining_time = 0.2, result = "imf-storage-interface"}
+  e.max_health = legacy.max_health
+  e.corpse = legacy.corpse
+  e.dying_explosion = legacy.dying_explosion
+  e.collision_box = table.deepcopy(legacy.collision_box)
+  e.selection_box = table.deepcopy(legacy.selection_box)
+  e.open_sound = legacy.open_sound
+  e.close_sound = legacy.close_sound
+  e.impact_category = legacy.impact_category
+  e.circuit_wire_max_distance = legacy.circuit_wire_max_distance
+  e.draw_inventory_content = false
   e.picture = lib.rendered("interface", nil, RS_TINT, true, true)
   new[#new + 1] = e
   placeable("imf-storage-interface", "b", icons)
+  new[#new].place_result = "imf-storage-terminal"
+
+  -- The hidden stores, one prototype per size.
+  for size = shared.rs.slot_step, shared.rs.max_slots, shared.rs.slot_step do
+    new[#new + 1] =
+    {
+      type = "container",
+      name = "imf-storage-vault-" .. size,
+      localised_name = {"entity-name.imf-storage-terminal"},
+      icons = icons,
+      hidden = true,
+      hidden_in_factoriopedia = true,
+      flags = {"not-on-map", "placeable-off-grid", "not-blueprintable", "not-deconstructable", "not-flammable",
+        "not-repairable", "not-upgradable", "not-in-kill-statistics", "hide-alt-info"},
+      selectable_in_game = false,
+      max_health = 1000,
+      collision_box = {{-0.1, -0.1}, {0.1, 0.1}},
+      collision_mask = {layers = {}},
+      inventory_size = size,
+      inventory_type = "normal",
+      picture = util.empty_sprite()
+    }
+  end
+
+  -- Range upgrade: a card that goes in a disk drive.
+  new[#new + 1] =
+  {
+    type = "item",
+    name = "imf-range-upgrade",
+    icons =
+    {
+      {icon = lib.icon("advanced-processor"), icon_size = 64, tint = RS_TINT},
+      {icon = "__base__/graphics/icons/radar.png", icon_size = 64, scale = 0.3, shift = {8, 8}}
+    },
+    subgroup = "imf-storage",
+    order = "d0",
+    stack_size = 10,
+    localised_description = {"imf.range-upgrade-description", tostring(shared.rs.range_per_upgrade),
+      tostring(shared.rs.max_range_upgrades), tostring(shared.rs.range)}
+  }
+  recipe("imf-range-upgrade", nil, 5, {i("imf-advanced-processor", 2), i("imf-quartz-enriched-iron", 4), i("copper-cable", 10)})
   recipe("imf-storage-interface", nil, 3, {i("iron-chest", 1), i("imf-quartz-enriched-iron", 4), i("imf-basic-processor", 1)})
 end
 
@@ -214,7 +278,7 @@ data:extend({
     name = "imf-refined-storage-1",
     icons = {{icon = "__base__/graphics/technology/logistic-system.png", icon_size = 256, tint = RS_TINT}},
     effects = unlock("imf-quartz-enriched-iron", "imf-basic-processor", "imf-advanced-processor", "imf-storage-controller",
-      "imf-storage-interface", "imf-disk-drive", "imf-storage-disk-1k", "imf-storage-disk-4k", "imf-storage-importer",
+      "imf-storage-interface", "imf-range-upgrade", "imf-disk-drive", "imf-storage-disk-1k", "imf-storage-disk-4k", "imf-storage-importer",
       "imf-storage-exporter"),
     prerequisites = {"imf-factories-1", "advanced-circuit"},
     unit = {count = 150, ingredients = {{"automation-science-pack", 1}, {"logistic-science-pack", 1}}, time = 30}

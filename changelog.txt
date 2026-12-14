@@ -1,4 +1,17 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.11.0
+Date: 2026-12-13
+  Features:
+    - The storage interface now shows exactly as many slots as the storage disks provide, instead of 480 slots with the unusable ones barred in red. Existing interfaces and the items in the network are converted when the save loads.
+    - Storage range upgrade: a card that goes in a disk drive within a controller's base range and extends that controller's reach by 16 tiles, up to four per controller.
+    - Importers and exporters have ten more filter slots, in a "More filters" panel beside their window, for 15 in all. Copy and paste carries them over.
+    - Opening a disk drive shows a storage report beside it: whether the drive is connected, what its disks provide, and how full the network is.
+  Changes:
+    - Storage controller base range raised from 24 to 40 tiles. The controller's status line shows its current range.
+    - Importers and exporters report an error when the network has no storage disks, and importers when the network is full, instead of showing as connected.
+    - Disk drives show how many of the network's slots are in use.
+    - Disk and disk drive descriptions say that a slot holds one stack of items.
+---------------------------------------------------------------------------------------------------
 Version: 0.10.0
 Date: 2026-12-13
   Graphics:

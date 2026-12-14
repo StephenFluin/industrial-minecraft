@@ -3,13 +3,17 @@ return
 {
   rs =
   {
-    range = 24,        -- tiles (square) around a controller
+    range = 40,        -- tiles (square) around a controller
+    range_per_upgrade = 16,   -- extra tiles per range upgrade in a disk drive within the base range
+    max_range_upgrades = 4,
+    slot_step = 16,    -- the network's store grows in steps of this many slots (every disk is a multiple)
     max_slots = 480,   -- size of the shared inventory
     base_kw = 100,     -- controller idle draw
     interface_kw = 20, -- per connected interface
     slot_kw = 1,       -- per slot of disk capacity
     port_kw = 30,      -- drawn from the grid by each importer or exporter
     port_items = 12,   -- items an importer or exporter moves per half second
+    extra_filters = 10, -- filter slots an importer or exporter has on top of an inserter's five
     drive_slots = 8,   -- disks a disk drive holds
     disks =
     {

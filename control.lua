@@ -311,6 +311,12 @@ script.on_nth_tick(storage_network.interval, storage_network.update)
 script.on_event(defines.events.on_gui_opened, function(event)
   if event.entity then storage_network.on_gui_opened(game.get_player(event.player_index), event.entity) end
 end)
+script.on_event(defines.events.on_gui_elem_changed, function(event)
+  storage_network.on_gui_elem_changed(game.get_player(event.player_index), event.element)
+end)
+script.on_event(defines.events.on_entity_settings_pasted, function(event)
+  storage_network.on_settings_pasted(event.source, event.destination)
+end)
 
 script.on_event(defines.events.on_runtime_mod_setting_changed, function(event)
   if event.setting == "imf-quarry-effects" then refresh_quarry_frames() end
@@ -328,6 +334,7 @@ end)
 
 script.on_configuration_changed(function()
   setup_storage()
+  storage_network.migrate()
   rescan()
   -- Unlock recipes that were added to technologies the player already has.
   for _, force in pairs(game.forces) do force.reset_technology_effects() end
@@ -335,6 +342,8 @@ end)
 
 remote.add_interface("industrial-minecraft", {
   get_wind = function() return storage.wind end,
+  -- Extra filters of a storage importer or exporter: a list of item names, or nil to clear.
+  set_port_extra_filters = function(port, names) storage_network.set_extra_filters(port, names) end,
   -- Stored flux energy in joules, by force index.
   get_flux_pool = function() return storage.flux.pool end,
   set_wind = function(value)

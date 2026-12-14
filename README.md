@@ -73,13 +73,15 @@ the vanilla reactor's neighbour bonus.
 
 **Storage network (Refined Storage).** To set one up:
 
-1. Place a **Storage controller** and give it power. Everything below must be within 24 tiles of it.
+1. Place a **Storage controller** and give it power. Everything below must be within 40 tiles of it.
 2. Place a **Disk drive**, open it like a chest and put **storage disks** inside (up to 8). The disks set how many
    slots the network holds; with no disks the network is online but holds nothing.
-3. Place a **Storage interface** and open it: that is the network's inventory. Every interface on the surface opens
-   the same inventory, and inserters can use an interface like a chest.
+3. Place a **Storage interface** and open it: that is the network's inventory, with one slot for every slot the
+   disks provide. Every interface on the surface opens the same inventory, and inserters can use an interface like
+   a chest.
 4. Optional automation. Both are rotated to face a machine or chest, need power (30 kW each) and have the same
-   controls as an inserter: five filter slots with whitelist or blacklist, and circuit or logistic conditions.
+   controls as an inserter: five filter slots with whitelist or blacklist, and circuit or logistic conditions. A
+   "More filters" panel beside the window adds ten more filter slots.
    - **Storage importer**: pulls the output of what it faces into the network. With no filter it imports everything.
    - **Storage exporter**: pushes the filtered items from the network into what it faces. It needs a filter. Machines
      are kept supplied for two crafts; chests are filled until full, so cap a chest with a circuit condition.
@@ -88,15 +90,19 @@ When the network is full nothing is lost: importers stop and the items stay wher
 
 ![Controller, disk drive, interfaces, importer and exporters](docs/storage-and-farms.png)
 
-Hover a controller, interface, importer or exporter to see why it is not working (no power, out of range, no disks,
-nothing in front, no items chosen).
+Hover a controller, interface, disk drive, importer or exporter to see why it is not working (no power, out of
+range, no disks, network full, nothing in front, no items chosen). Opening a disk drive shows a storage report: what
+its disks provide and how full the network is.
+
+To reach further, put **Storage range upgrades** in a disk drive within 40 tiles of a controller. Each one extends
+that controller's range by 16 tiles, up to four (104 tiles).
 
 | Disk | 1k | 4k | 16k | 64k |
 | --- | --- | --- | --- | --- |
 | Slots | 16 | 48 | 128 | 320 |
 
-The network tops out at 480 slots. The controller draws 100 kW plus 20 kW per interface and 1 kW per slot. Without a
-powered controller in range an interface locks, but the items stay in the network until one comes back. Each surface
+A slot holds one stack of items, like a chest slot. The network tops out at 480 slots. The controller draws 100 kW plus 20 kW per interface and 1 kW per slot. Without a
+powered controller in range an interface shows nothing, but the items stay in the network until one comes back. Each surface
 has its own network. Components are quartz enriched iron (infuser) and processors.
 
 **Essence farming (Mystical Agriculture).** An **Essence farm** turns one seed and 100 water into 16 essence in a
