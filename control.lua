@@ -216,6 +216,7 @@ local function update_orbs(event)
       end
       local room = entity.electric_buffer_size - entity.energy
       local added = 0
+      local lit
       for _, rod in pairs(orb.rods) do
         if room <= 1 then break end
         if rod.valid then
@@ -226,17 +227,38 @@ local function update_orbs(event)
             added = added + take
             -- Only draw a beam for a meaningful pulse, not a trickle top-up.
             if take > rod.electric_buffer_size * 0.25 then
-              rendering.draw_line{
-                color = ROD_INFO[rod.name].color,
-                width = 3,
-                from = {entity = rod, offset = {0, -1.3}},
-                to = {entity = entity, offset = {0, -0.6}},
-                surface = entity.surface,
-                time_to_live = ORB_INTERVAL + 1
+              local tier = ROD_INFO[rod.name]
+              -- a crackling beam from the rod's tip into the orb, redrawn each pulse so it flickers
+              entity.surface.create_entity{
+                name = "imf-orb-beam",
+                position = rod.position,
+                source = rod,
+                source_offset = {0, -1.3},
+                target_position = {entity.position.x, entity.position.y - 0.6},
+                duration = ORB_INTERVAL + 2
               }
+              -- the rod's own colour: a soft wide line under a thin bright one, and a glow at its tip
+              local from, to = {entity = rod, offset = {0, -1.3}}, {entity = entity, offset = {0, -0.6}}
+              local c = tier.color
+              rendering.draw_line{color = {c.r * 0.35, c.g * 0.35, c.b * 0.35, 0.35}, width = 5, from = from, to = to,
+                surface = entity.surface, time_to_live = ORB_INTERVAL + 1}
+              rendering.draw_line{color = {c.r, c.g, c.b, 0.9}, width = 1, from = from, to = to,
+                surface = entity.surface, time_to_live = ORB_INTERVAL + 1}
+              rendering.draw_light{
+                sprite = "utility/light_small", scale = 1.0, intensity = 0.45, color = tier.color,
+                target = {entity = rod, offset = {0, -1.3}}, surface = entity.surface, time_to_live = ORB_INTERVAL + 1
+              }
+              lit = tier.color
             end
           end
         end
+      end
+      if lit then
+        -- the orb itself lights up while it is being fed
+        rendering.draw_light{
+          sprite = "utility/light_medium", scale = 1.0, intensity = 0.5, color = lit,
+          target = {entity = entity, offset = {0, -0.6}}, surface = entity.surface, time_to_live = ORB_INTERVAL + 1
+        }
       end
       if added > 0 then entity.energy = entity.energy + added end
     end

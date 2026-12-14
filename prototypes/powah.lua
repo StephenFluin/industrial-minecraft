@@ -457,3 +457,20 @@ data:extend({
     unit = {count = 500, ingredients = rgb, time = 45}
   }
 })
+
+---------------------------------------------------------------------------
+-- The beam from an energizing rod to an orb: the game's crackling electric beam, with no damage
+-- and no sound. Its art is cyan and cannot be tinted to warm colours, so the script adds the
+-- rod's own colour as a glowing line and lights.
+---------------------------------------------------------------------------
+data:extend({append_base_electric_beam_graphics(
+  {
+    type = "beam",
+    name = "imf-orb-beam",
+    flags = {"not-on-map"},
+    hidden = true,
+    width = 0.5,
+    damage_interval = 20,
+    random_target_offset = false,
+    action_triggered_automatically = false
+  }, "additive-soft", {"trilinear-filtering"}, nil, nil)})
