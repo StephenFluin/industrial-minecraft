@@ -146,7 +146,7 @@ def droplet_icon(name, colors):
     return save_icon(drop_shadow(img), name)
 
 
-def ingot_icon(name, color, glow=False):
+def ingot_icon(name, color, glow=False, flecks=None, bolt=None):
     img = canvas(64)
     d = ImageDraw.Draw(img)
 
@@ -162,6 +162,15 @@ def ingot_icon(name, color, glow=False):
     d.line(P([(24, 37), (20, 52), (51, 42), (54, 28)]), fill=shade(color, 0.4), width=SS)
     d.line(P([(14, 26), (10, 40), (20, 52)]), fill=shade(color, 0.4), width=SS)
     d.line(P([(20, 27), (42, 21)]), fill=shade(color, 1.5), width=2 * SS)
+    if flecks:
+        # crystal chips set into the metal
+        for x, y, r in ((22, 30, 2.2), (33, 26, 1.8), (43, 25, 2.4), (38, 31, 1.6), (29, 33, 1.5),
+                        (30, 43, 2.0), (41, 39, 2.2), (47, 34, 1.5), (16, 37, 1.8), (17, 45, 1.4)):
+            d.polygon(P([(x, y - r), (x + r, y), (x, y + r), (x - r, y)]), fill=flecks, outline=shade(color, 0.45))
+    if bolt:
+        # a lightning bolt across the front face
+        zig = [(40, 30), (33, 39), (38, 39), (31, 49), (44, 37), (39, 37), (45, 29)]
+        d.polygon(P(zig), fill=bolt, outline=shade(color, 0.35))
     out = drop_shadow(img)
     if glow:
         out = add_glow(out, color)
@@ -505,7 +514,7 @@ def main():
     for kind, color in ESSENCE.items():
         essence_icon(f"{kind}-essence", color)
         seeds_icon(f"{kind}-seeds", color)
-    ingot_icon("quartz-enriched-iron", (225, 228, 235))
+    ingot_icon("quartz-enriched-iron", (128, 126, 124), flecks=(245, 248, 255))
     circuit_icon("basic-processor", (120, 170, 220))
     circuit_icon("advanced-processor", (90, 220, 240))
     dust_icon("flux-dust", (150, 60, 190), 10)
@@ -515,7 +524,7 @@ def main():
     casing_icon("dielectric-casing", (95, 105, 140))
     glass_icon("photoelectric-pane", fill=(40, 70, 150, 220), edge=(120, 170, 255, 255))
     plate_icon("thermoelectric-plate", (190, 110, 60), (255, 200, 90))
-    ingot_icon("energized-steel", (205, 215, 225), glow=True)
+    ingot_icon("energized-steel", (70, 150, 235), glow=True, bolt=(255, 240, 120))
     gem_icon("blazing-crystal", (245, 160, 40))
     gem_icon("niotic-crystal", (70, 200, 235))
     gem_icon("spirited-crystal", (95, 215, 95))
