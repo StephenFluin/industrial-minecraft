@@ -3,11 +3,12 @@
 
 Run from the mod root, after tools/render_machines.py has saved the models to models/*.blend:
   python3 tools/flyby.py             render every frame, then encode docs/flyby.gif and docs/flyby.mp4
-  python3 tools/flyby.py --stills    render five frames along the camera path as a contact sheet
+  python3 tools/flyby.py --stills    render six frames round the camera path as a contact sheet
   python3 tools/flyby.py --encode    encode again from the frames already rendered
 
 All thirteen models are laid out as a small factory at dusk with their lights on and their
-animations looping, and a perspective camera flies along the line and pulls back. Frames go to
+animations looping. A perspective camera flies a closed circuit: out along the front row, low and
+close, then back high and wide, ending where it began so the film loops. Frames go to
 IMF_FRAMES (default /tmp/imf-flyby). Needs a Blender that can render on the GPU (see
 render_machines.py) and ffmpeg.
 """
@@ -20,7 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 MODELS = ROOT / "models"
 FPS = 20
-LENGTH = 200            # frames
+LENGTH = 192            # frames: six turns of the machines' 32-frame loops, so the film repeats seamlessly
 SIZE = (1280, 720)
 GIF_WIDTH = 480         # 480 px wide at 15 frames a second keeps the GIF under 10 MB
 GIF_FPS = 15
@@ -41,14 +42,16 @@ LAYOUT = {
     "importer": ((8.6, 9.2), (0.25, 0.6, 1.0)),
     "exporter": ((9.9, 9.2), (0.9, 0.5, 0.15)),
 }
-# frame -> camera position, point it looks at
-PATH = [
-    (1, (-16.0, -5.5, 2.0), (-10.5, 0.0, 0.9)),
-    (75, (-1.0, -7.0, 2.6), (1.0, 0.0, 0.9)),
-    (125, (12.5, -8.5, 4.5), (7.0, 2.5, 0.8)),
-    (165, (11.0, -11.5, 8.0), (3.0, 4.5, 0.5)),
-    (200, (0.0, -19.5, 13.5), (0.0, 3.2, 0.2)),
-]
+
+
+def camera_at(t):
+    """Camera position and the point it looks at, for t from 0 to 1 round a closed circuit: out along
+    the front row low and close, then back high and wide. The near pass is taken more slowly."""
+    angle = 2 * math.pi * t + 0.35 * (math.cos(2 * math.pi * t) - 1)
+    swing = math.sin(angle)
+    x = -14.0 * math.cos(angle)
+    return (x, -13.0 + 6.0 * swing, 7.9 - 5.6 * swing), ((0.5 + 0.25 * swing) * x, 2.5 - 2.5 * swing, 0.7)
+
 
 try:
     import bpy
@@ -208,16 +211,15 @@ if bpy:
         track.target = target
         track.track_axis = "TRACK_NEGATIVE_Z"
         track.up_axis = "UP_Y"
-        bpy.context.preferences.edit.keyframe_new_interpolation_type = "BEZIER"
-        for frame, position, look in PATH:
-            camera.location = position
+        bpy.context.preferences.edit.keyframe_new_interpolation_type = "LINEAR"
+        for frame in range(1, LENGTH + 1):
+            camera.location, target.location = camera_at((frame - 1) / LENGTH)
             camera.keyframe_insert("location", frame=frame)
-            target.location = look
             target.keyframe_insert("location", frame=frame)
 
         frames_dir = sys.argv[sys.argv.index("--") + 1]
         if stills:
-            for frame in (1, 50, 100, 150, 200):
+            for frame in (1, 33, 65, 97, 129, 161):
                 scene.frame_set(frame)
                 scene.render.filepath = os.path.join(frames_dir, f"still-{frame:04d}.png")
                 bpy.ops.render.render(write_still=True)
