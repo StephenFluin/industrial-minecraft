@@ -95,6 +95,8 @@ the vanilla reactor's neighbour bonus.
    chest or a player asks for something the robots cannot find elsewhere, the network puts it there for them to
    collect. It does not supply construction robots building ghosts.
 
+When several exporters want the same item and there is not enough, it is split evenly between them.
+
 When the network is full nothing is lost: importers stop and the items stay where they are.
 
 ![Controller, disk drive, interfaces, importer and exporters](docs/storage-and-farms.png)

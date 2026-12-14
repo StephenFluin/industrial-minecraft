@@ -324,7 +324,8 @@ local function wanted_amounts(target)
   return nil, PORT_ITEMS
 end
 
-local function run_exporter(port, target, network, allowed)
+-- `share` caps how many of each item ("name/quality") this exporter may take this turn.
+local function run_exporter(port, target, network, allowed, share)
   local amounts, default = wanted_amounts(target)
   local budget = PORT_ITEMS
   for _, item in pairs(network.get_contents()) do
@@ -333,7 +334,8 @@ local function run_exporter(port, target, network, allowed)
     local want = amounts and amounts[item.name] or default
     if want > 0 and allowed(item.name, quality) then
       local id = {name = item.name, quality = quality}
-      local count = math.min(item.count, budget, want == math.huge and budget or want - target.get_item_count(id))
+      local count = math.min(item.count, budget, want == math.huge and budget or want - target.get_item_count(id),
+        share and share[item.name .. "/" .. quality] or math.huge)
       if count > 0 then
         local moved = target.insert{name = item.name, quality = quality, count = count}
         if moved > 0 then
@@ -835,8 +837,18 @@ function M.update()
     end
   end
 
-  -- Importers and exporters.
-  for unit_number, port in pairs(rs.ports) do
+  -- Importers and exporters. Importers run first. Exporters then share what the network holds:
+  -- each may take an equal part of an item per turn, split between the exporters that accept it,
+  -- and they take turns going first (round robin) so the odd items go round too. When something
+  -- is scarce every exporter gets its part, not only the one that was built first.
+  local jobs = {}   -- exporters ready to run this turn
+  local order = {}
+  for unit_number in pairs(rs.ports) do order[#order + 1] = unit_number end
+  table.sort(order)
+  rs.port_turn = ((rs.port_turn or 0) + 1) % math.max(1, #order)
+  for step = 1, #order do
+    local unit_number = order[(rs.port_turn + step - 1) % #order + 1]
+    local port = rs.ports[unit_number]
     if not port.valid then
       rs.ports[unit_number] = nil
       rs.extra_filters[unit_number] = nil
@@ -865,11 +877,28 @@ function M.update()
         if not has_filter then
           status(port, YELLOW, "imf.rs-port-no-filter")
         else
-          run_exporter(port, target, network, allowed)
+          jobs[#jobs + 1] = {port = port, target = target, network = network, allowed = allowed}
           status(port, GREEN, "imf.rs-port-working", target.localised_name)
         end
       end
     end
+  end
+  local shares = {}   -- the store -> "name/quality" -> items one exporter may take this turn
+  for _, job in ipairs(jobs) do
+    local owner = job.network.entity_owner.unit_number
+    if not shares[owner] then
+      local share = {}
+      for _, item in pairs(job.network.get_contents()) do
+        local quality = item.quality or "normal"
+        local takers = 0
+        for _, other in ipairs(jobs) do
+          if other.network.entity_owner.unit_number == owner and other.allowed(item.name, quality) then takers = takers + 1 end
+        end
+        if takers > 1 then share[item.name .. "/" .. quality] = math.ceil(item.count / takers) end
+      end
+      shares[owner] = share
+    end
+    run_exporter(job.port, job.target, job.network, job.allowed, shares[owner])
   end
 end
 
