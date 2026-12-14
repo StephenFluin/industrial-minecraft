@@ -109,10 +109,12 @@ local function store(network, stack)
   return network.insert{name = stack.name, quality = stack.quality, count = math.min(room, stack.count)}
 end
 
+-- Returns true when something it wanted to take did not fit in the network.
 local function run_importer(port, target, network)
   local source = target.get_output_inventory()
   local allowed = read_filters(port)
   local budget = PORT_ITEMS
+  local blocked = false
   for _, item in pairs(source.get_contents()) do
     if budget <= 0 then break end
     local quality = item.quality or "normal"
@@ -121,9 +123,12 @@ local function run_importer(port, target, network)
       if moved > 0 then
         source.remove{name = item.name, quality = quality, count = moved}
         budget = budget - moved
+      else
+        blocked = true
       end
     end
   end
+  return blocked
 end
 
 local CHESTS = {container = true, ["logistic-container"] = true, ["cargo-wagon"] = true, car = true}
@@ -164,6 +169,67 @@ local function run_exporter(port, target, network, allowed)
   end
 end
 
+local function disks_in(drive)
+  local inventory = drive.get_inventory(defines.inventory.chest)
+  local disks, slots = 0, 0
+  for name, disk_slots in pairs(DISK_SLOTS) do
+    local count = inventory.get_item_count(name)
+    disks = disks + count
+    slots = slots + count * disk_slots
+  end
+  return disks, slots
+end
+
+-- The report shown beside a disk drive's window: what this drive holds and how full the network is.
+local function show_report(player, drive)
+  local frame = player.gui.relative.imf_drive_report
+  if not frame then
+    frame = player.gui.relative.add{
+      type = "frame", name = "imf_drive_report", caption = {"imf.rs-report-title"}, direction = "vertical",
+      anchor = {gui = defines.relative_gui_type.container_gui, position = defines.relative_gui_position.right, name = DRIVE}
+    }
+    local inner = frame.add{type = "frame", name = "inner", style = "inside_shallow_frame_with_padding", direction = "vertical"}
+    inner.style.minimal_width = 280
+    inner.add{type = "label", name = "r_state"}
+    inner.add{type = "label", name = "r_drive"}
+    inner.add{type = "line", name = "r_rule"}
+    inner.add{type = "label", name = "r_network"}
+    local bar = inner.add{type = "progressbar", name = "r_bar"}
+    bar.style.horizontally_stretchable = true
+    inner.add{type = "label", name = "r_free"}
+  end
+  local inner = frame.inner
+  local pos = drive.position
+  local online = false
+  for _, controller in pairs(drive.surface.find_entities_filtered{
+    name = CONTROLLER, force = drive.force, area = {{pos.x - RANGE, pos.y - RANGE}, {pos.x + RANGE, pos.y + RANGE}}
+  }) do
+    if controller.energy > 0 then online = true end
+  end
+  local disks, slots = disks_in(drive)
+  inner.r_drive.caption = {"imf.rs-report-drive", disks, slots}
+  local stats = online and storage.rs.stats and storage.rs.stats[drive.surface.index]
+  inner.r_state.caption = online and {"imf.rs-report-online"} or {"imf.rs-report-offline"}
+  for _, name in ipairs({"r_rule", "r_network", "r_bar", "r_free"}) do inner[name].visible = stats ~= nil and stats ~= false end
+  if stats then
+    local used, total = stats.used, stats.slots
+    inner.r_network.caption = {"imf.rs-report-network", used, total, total > 0 and math.floor(used / total * 100 + 0.5) or 0}
+    inner.r_bar.value = total > 0 and math.min(1, used / total) or 0
+    inner.r_bar.style.color = (total == 0 or used >= total) and {1, 0.25, 0.2} or (used >= total * 0.8 and {1, 0.8, 0.2} or {0.3, 0.85, 0.35})
+    if total == 0 then
+      inner.r_free.caption = {"imf.rs-report-no-disks"}
+    elseif used >= total then
+      inner.r_free.caption = {"imf.rs-report-full"}
+    else
+      inner.r_free.caption = {"imf.rs-report-free", total - used}
+    end
+  end
+end
+
+function M.on_gui_opened(player, entity)
+  if player and entity and entity.valid and entity.name == DRIVE then show_report(player, entity) end
+end
+
 function M.on_built(entity)
   if entity.name == CONTROLLER then
     storage.rs.controllers[entity.unit_number] = entity
@@ -182,7 +248,8 @@ function M.update()
   local rs = storage.rs
   local online = {}          -- interface unit_number -> true
   local counted_drives = {}  -- drive unit_number -> true
-  local networks = {}        -- surface index -> {slots, interface}
+  local networks = {}        -- surface index -> {slots, interface, force}
+  local online_drives = {}   -- drive unit_number -> drive, for drives in range of a powered controller
 
   for unit_number, controller in pairs(rs.controllers) do
     if not controller.valid then
@@ -207,9 +274,10 @@ function M.update()
       controller.power_usage = kw * 1000 / 60
       local powered = controller.energy > 0
       if powered then
-        local network = networks[surface.index] or {slots = 0}
+        local network = networks[surface.index] or {slots = 0, force = controller.force}
         networks[surface.index] = network
         network.slots = network.slots + slots
+        for _, drive in pairs(drives) do online_drives[drive.unit_number] = drive end
         for _, interface in pairs(interfaces) do
           online[interface.unit_number] = true
           network.interface = interface
@@ -257,6 +325,41 @@ function M.update()
     end
   end
 
+  -- How full each network is, for the disk drives' status line and report.
+  local stats = {}
+  for surface_index, network in pairs(networks) do
+    local inventory = network.force.get_linked_inventory(INTERFACE, surface_index)
+    local total = math.min(MAX_SLOTS, network.slots)
+    local used = inventory and math.min(total, #inventory - inventory.count_empty_stacks(true, true)) or 0
+    stats[surface_index] = {slots = total, used = used}
+  end
+  rs.stats = stats
+  rs.drives = rs.drives or {}
+  for unit_number, drive in pairs(online_drives) do
+    rs.drives[unit_number] = drive
+    local network = stats[drive.surface.index]
+    if network.slots == 0 then
+      status(drive, YELLOW, "imf.rs-drive-empty")
+    else
+      drive.custom_status = {
+        diode = network.used >= network.slots and RED or GREEN,
+        label = {"imf.rs-drive-status", network.used, network.slots}
+      }
+    end
+  end
+  for unit_number, drive in pairs(rs.drives) do
+    if not drive.valid then
+      rs.drives[unit_number] = nil
+    elseif not online_drives[unit_number] then
+      status(drive, RED, "imf.rs-port-offline")
+    end
+  end
+  for _, player in pairs(game.connected_players) do
+    if player.opened_gui_type == defines.gui_type.entity and player.opened and player.opened.valid and player.opened.name == DRIVE then
+      show_report(player, player.opened)
+    end
+  end
+
   -- Importers and exporters.
   for unit_number, port in pairs(rs.ports) do
     if not port.valid then
@@ -274,9 +377,15 @@ function M.update()
         status(port, YELLOW, "imf.rs-port-no-interface")
       elseif not target then
         status(port, YELLOW, "imf.rs-port-no-target")
+      elseif network.get_bar() <= 1 then
+        -- no storage disks in range: the network cannot hold anything
+        status(port, RED, "imf.rs-port-no-disks")
       elseif port.name == IMPORTER then
-        run_importer(port, target, network)
-        status(port, GREEN, "imf.rs-port-working", target.localised_name)
+        if run_importer(port, target, network) then
+          status(port, RED, "imf.rs-port-full")
+        else
+          status(port, GREEN, "imf.rs-port-working", target.localised_name)
+        end
       else
         local allowed, has_filter = read_filters(port)
         if not has_filter then

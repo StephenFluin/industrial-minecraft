@@ -308,6 +308,9 @@ script.on_nth_tick(ORB_INTERVAL, function(event)
   flux_network.update(event)
 end)
 script.on_nth_tick(storage_network.interval, storage_network.update)
+script.on_event(defines.events.on_gui_opened, function(event)
+  if event.entity then storage_network.on_gui_opened(game.get_player(event.player_index), event.entity) end
+end)
 
 script.on_event(defines.events.on_runtime_mod_setting_changed, function(event)
   if event.setting == "imf-quarry-effects" then refresh_quarry_frames() end
