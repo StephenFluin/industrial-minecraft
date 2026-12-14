@@ -83,7 +83,8 @@ the vanilla reactor's neighbour bonus.
    opens the same inventory, and inserters can use an interface like a chest.
 4. Optional automation. Both are rotated to face a machine or chest, need power (30 kW each) and have the same
    controls as an inserter: five filter slots with whitelist or blacklist, and circuit or logistic conditions. A
-   "More filters" panel beside the window adds ten more filter slots.
+   "More filters" panel beside the window adds ten more filter slots. To set filters from a recipe, shift + right-click
+   the machine and shift + left-click the exporter (ingredients) or importer (products), as with a requester chest.
    - **Storage importer**: pulls the output of what it faces into the network. With no filter it imports everything.
    - **Storage exporter**: pushes the filtered items from the network into what it faces. It needs a filter. Machines
      are kept supplied for two crafts; chests are filled until full, so cap a chest with a circuit condition.

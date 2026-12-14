@@ -367,6 +367,8 @@ end)
 
 remote.add_interface("industrial-minecraft", {
   get_wind = function() return storage.wind end,
+  -- For tests: act as if the player pasted one entity's settings onto another.
+  storage_settings_pasted = function(source, destination) storage_network.on_settings_pasted(source, destination) end,
   -- For tests: act as if the player clicked an element of the storage interface window.
   storage_view_click = function(player_index, element, modifiers)
     local event = {element = element, button = defines.mouse_button_type.left}

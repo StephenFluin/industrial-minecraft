@@ -3,6 +3,7 @@ Version: 0.14.0
 Date: 2026-12-13
   Features:
     - Logistic storage interface: a storage chest that connects logistic robots to the storage network. What robots drop off there goes into storage, and when a requester chest or a player asks for something the robots cannot find elsewhere, it is put there for them to collect. It needs a storage controller in range and a roboport's logistic area, and opens the same item list as a storage interface.
+    - Copy a crafting machine's settings (shift + right-click) and paste them onto a storage exporter (shift + left-click) to set its filters to the recipe's ingredients, as with a requester chest. Pasting onto an importer sets the recipe's products.
 ---------------------------------------------------------------------------------------------------
 Version: 0.13.0
 Date: 2026-12-13

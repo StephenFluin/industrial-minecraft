@@ -542,7 +542,39 @@ end
 -- Shift-click copy and paste carries the extra filters too.
 function M.on_settings_pasted(source, destination)
   local function is_port(entity) return entity.name == IMPORTER or entity.name == EXPORTER end
-  if not (is_port(source) and is_port(destination)) then return end
+  if not is_port(destination) then return end
+  -- From a crafting machine: an exporter is set to the recipe's ingredients, an importer to its products.
+  local kind = source.type
+  if kind == "assembling-machine" or kind == "furnace" then
+    local recipe, quality = source.get_recipe()
+    if not recipe and kind == "furnace" then
+      local previous = source.previous_recipe
+      recipe, quality = previous and previous.name, previous and previous.quality
+      if type(recipe) == "string" then recipe = prototypes.recipe[recipe] end
+    end
+    if not recipe then return end
+    local names, seen = {}, {}
+    for _, part in pairs(destination.name == EXPORTER and recipe.ingredients or recipe.products) do
+      if part.type == "item" and not seen[part.name] then
+        seen[part.name] = true
+        names[#names + 1] = part.name
+      end
+    end
+    if #names == 0 then return end
+    local quality_name = destination.name == EXPORTER and quality and (type(quality) == "string" and quality or quality.name) or nil
+    destination.use_filters = true
+    destination.inserter_filter_mode = "whitelist"
+    local slots = destination.filter_slot_count
+    for index = 1, slots do
+      local name = names[index]
+      destination.set_filter(index, name and {name = name, quality = quality_name, comparator = quality_name and "=" or nil} or nil)
+    end
+    local extra = {}
+    for index = slots + 1, math.min(#names, slots + EXTRA_FILTERS) do extra[index - slots] = names[index] end
+    storage.rs.extra_filters[destination.unit_number] = next(extra) and extra or nil
+    return
+  end
+  if not is_port(source) then return end
   local chosen = storage.rs.extra_filters[source.unit_number]
   storage.rs.extra_filters[destination.unit_number] = chosen and table.deepcopy(chosen) or nil
 end
