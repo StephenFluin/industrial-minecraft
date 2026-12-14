@@ -6,21 +6,22 @@ return
     range = 40,        -- tiles (square) around a controller
     range_per_upgrade = 16,   -- extra tiles per range upgrade in a disk drive within the base range
     max_range_upgrades = 4,
-    slot_step = 16,    -- the network's store grows in steps of this many slots (every disk is a multiple)
-    max_slots = 480,   -- size of the shared inventory
+    slot_step = 16,    -- 0.11 and 0.12 stores came in steps of this many slots; kept so old saves load
+    vault_slots = 1000, -- kinds of item the store can hold (each slot holds any amount of one item)
+    max_slots = 480,   -- size of the old slot-based stores
     base_kw = 100,     -- controller idle draw
     interface_kw = 20, -- per connected interface
-    slot_kw = 1,       -- per slot of disk capacity
+    kw_per_1000_items = 5, -- per 1000 items of disk capacity
     port_kw = 30,      -- drawn from the grid by each importer or exporter
     port_items = 12,   -- items an importer or exporter moves per half second
     extra_filters = 10, -- filter slots an importer or exporter has on top of an inserter's five
     drive_slots = 8,   -- disks a disk drive holds
     disks =
     {
-      {id = "1k", slots = 16, tint = {r = 0.85, g = 0.88, b = 0.95}},
-      {id = "4k", slots = 48, tint = {r = 0.45, g = 0.9, b = 0.55}},
-      {id = "16k", slots = 128, tint = {r = 0.4, g = 0.7, b = 1.0}},
-      {id = "64k", slots = 320, tint = {r = 0.8, g = 0.5, b = 1.0}}
+      {id = "1k", items = 1000, tint = {r = 0.85, g = 0.88, b = 0.95}},
+      {id = "4k", items = 4000, tint = {r = 0.45, g = 0.9, b = 0.55}},
+      {id = "16k", items = 16000, tint = {r = 0.4, g = 0.7, b = 1.0}},
+      {id = "64k", items = 64000, tint = {r = 0.8, g = 0.5, b = 1.0}}
     }
   },
   flux =

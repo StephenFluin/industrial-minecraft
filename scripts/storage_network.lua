@@ -1,8 +1,8 @@
 -- Refined Storage: one shared inventory per surface.
 --
--- The items live in a hidden container (the "vault") that has exactly as many
--- slots as the storage disks in range of powered controllers provide; when
--- that changes, the vault is swapped for one of the right size. Every storage
+-- The items live in a hidden container (the "vault") whose slots each hold any
+-- amount of one item. The storage disks in range of powered controllers set how
+-- many items it may hold in total. Every storage
 -- interface is a proxy container: within range of a powered controller it
 -- points at the vault, otherwise at nothing. Importers and exporters in range
 -- move items between the vault and whatever they face. Range upgrades in a
@@ -17,8 +17,7 @@ local LEGACY_INTERFACE = "imf-storage-interface"   -- the linked chest used up t
 local RANGE = shared.rs.range
 local RANGE_UPGRADE = "imf-range-upgrade"
 local MAX_RANGE = RANGE + shared.rs.range_per_upgrade * shared.rs.max_range_upgrades
-local MAX_SLOTS = shared.rs.max_slots
-local STEP = shared.rs.slot_step
+local VAULT = "imf-storage-vault"
 local SLOTS = "imf-storage-controller-slots"
 
 local DRIVE = "imf-disk-drive"
@@ -27,7 +26,7 @@ local EXPORTER = "imf-storage-exporter"
 local PORT_ITEMS = shared.rs.port_items
 
 local DISK_SLOTS = {}
-for _, disk in ipairs(shared.rs.disks) do DISK_SLOTS["imf-storage-disk-" .. disk.id] = disk.slots end
+for _, disk in ipairs(shared.rs.disks) do DISK_SLOTS["imf-storage-disk-" .. disk.id] = disk.items end
 
 local FACING =
 {
@@ -69,42 +68,49 @@ local function vault_inventory(surface, force)
   if vault and vault.valid then return vault.get_inventory(defines.inventory.chest), vault end
 end
 
-local function used_slots(inventory)
-  return #inventory - inventory.count_empty_stacks(true, true)
+-- Capacity is counted in items: how many the store holds.
+local function used_items(inventory)
+  return inventory.get_item_count()
 end
 
--- Give the store exactly `capacity` slots, by swapping the hidden container for one of that size
--- and moving the items across. It never shrinks below what it holds: while it holds more than the
--- capacity, importers add nothing. With no capacity and no items there is no store.
+-- Move every stack from one inventory into another (which merges them).
+local function pour(from, into)
+  for index = 1, #from do
+    local stack = from[index]
+    if stack.valid_for_read then
+      local moved = into.insert(stack)
+      if moved >= stack.count then stack.clear() else stack.count = stack.count - moved end
+    end
+  end
+end
+
+-- Make sure the network has its store, a hidden container whose slots each hold any amount of one
+-- item, and record how many items the disks allow. While it holds that many or more, it is barred
+-- so nothing can be added. With no capacity and no items there is no store.
 local function fit_vault(surface, force, capacity, position)
   local key = vault_key(surface, force)
   local inventory, vault = vault_inventory(surface, force)
-  local used = inventory and used_slots(inventory) or 0
+  local used = inventory and used_items(inventory) or 0
   if capacity == 0 and used == 0 then
     if vault then vault.destroy() end
     storage.rs.vaults[key] = nil
     storage.rs.capacity[key] = nil
     return nil
   end
-  local size = math.min(MAX_SLOTS, math.max(STEP, math.ceil(math.max(capacity, used) / STEP) * STEP))
-  if not vault or #inventory ~= size then
-    local new = surface.create_entity{name = "imf-storage-vault-" .. size, position = vault and vault.position or position, force = force}
+  if not vault or vault.name ~= VAULT then
+    local new = surface.create_entity{name = VAULT, position = vault and vault.position or position, force = force}
     new.destructible = false
     local target = new.get_inventory(defines.inventory.chest)
     if vault then
-      local slot = 1
-      for index = 1, #inventory do
-        if inventory[index].valid_for_read then
-          target[slot].swap_stack(inventory[index])
-          slot = slot + 1
-        end
-      end
+      -- a store from 0.11 or 0.12, which had ordinary slots
+      pour(inventory, target)
       vault.destroy()
     end
     vault, inventory = new, target
     storage.rs.vaults[key] = vault
   end
   storage.rs.capacity[key] = capacity
+  if used >= capacity then inventory.set_bar(1) else inventory.set_bar() end
   return vault
 end
 
@@ -157,23 +163,35 @@ local function find_target(port)
   local facing = FACING[port.direction] or FACING[defines.direction.north]
   local position = {port.position.x + facing[1], port.position.y + facing[2]}
   for _, entity in pairs(port.surface.find_entities_filtered{position = position, force = port.force}) do
-    if entity.name ~= INTERFACE and entity.name ~= DRIVE and not entity.name:find("^imf%-storage%-vault%-")
+    if entity.name ~= INTERFACE and entity.name ~= DRIVE and not entity.name:find("^imf%-storage%-vault")
       and entity.get_output_inventory() then
       return entity
     end
   end
 end
 
--- How many slots the disks give the network this inventory belongs to.
+-- How many items the disks let the network this inventory belongs to hold.
 local function capacity_of(network)
   local vault = network.entity_owner
   return vault and storage.rs.capacity[vault_key(vault.surface, vault.force)] or 0
 end
 
--- Insert into the shared inventory. Nothing goes in while it holds more than the disks allow.
+-- Insert into the shared inventory, up to the number of items the disks allow. `stack` is a
+-- LuaItemStack or a {name, quality, count} table. Returns how many went in.
 local function store(network, stack)
-  if used_slots(network) > capacity_of(network) then return 0 end
-  return network.insert(stack)
+  local room = capacity_of(network) - used_items(network)
+  if room <= 0 then return 0 end
+  local barred = network.get_bar() <= #network
+  if barred then network.set_bar() end   -- the bar is only refreshed twice a second
+  local moved
+  if stack.count <= room then
+    moved = network.insert(stack)
+  else
+    local quality = stack.quality
+    moved = network.insert{name = stack.name, quality = type(quality) == "string" and quality or quality and quality.name, count = room}
+  end
+  if moved >= room then network.set_bar(1) end
+  return moved
 end
 
 -- Returns true when something it wanted to take did not fit in the network.
@@ -447,14 +465,9 @@ local function convert(old)
       local force, position = old.force, old.position
       local linked = force.get_linked_inventory(LEGACY_INTERFACE, surface.index)
       if linked and not linked.is_empty() then
-        local target = fit_vault(surface, force, used_slots(linked), position).get_inventory(defines.inventory.chest)
-        local slot = 1
-        for index = 1, #linked do
-          if linked[index].valid_for_read then
-            while target[slot].valid_for_read do slot = slot + 1 end
-            target[slot].swap_stack(linked[index])
-          end
-        end
+        local target = fit_vault(surface, force, used_items(linked), position).get_inventory(defines.inventory.chest)
+        target.set_bar()
+        pour(linked, target)
       end
       -- keep circuit wires
       local wires = {}
@@ -473,6 +486,14 @@ local function convert(old)
 end
 
 function M.migrate()
+  -- 0.13: stores from 0.11 and 0.12 had ordinary slots; move their items into the new kind
+  for key, vault in pairs(storage.rs.vaults) do
+    if vault.valid and vault.name ~= VAULT then
+      fit_vault(vault.surface, vault.force, used_items(vault.get_inventory(defines.inventory.chest)), vault.position)
+    elseif not vault.valid then
+      storage.rs.vaults[key] = nil
+    end
+  end
   for _, surface in pairs(game.surfaces) do
     for _, old in pairs(surface.find_entities_filtered{name = LEGACY_INTERFACE}) do convert(old) end
   end
@@ -484,7 +505,7 @@ function M.inventory(interface)
   if not interface.proxy_target_entity then return nil end
   local inventory = vault_inventory(interface.surface, interface.force)
   if not inventory then return nil end
-  return inventory, capacity_of(inventory), used_slots(inventory)
+  return inventory, capacity_of(inventory), used_items(inventory)
 end
 
 -- Put a stack into the network; returns how many went in.
@@ -536,7 +557,7 @@ function M.update()
           end
         end
       end
-      local kw = shared.rs.base_kw + #interfaces * shared.rs.interface_kw + slots * shared.rs.slot_kw
+      local kw = shared.rs.base_kw + #interfaces * shared.rs.interface_kw + slots / 1000 * shared.rs.kw_per_1000_items
       controller.power_usage = kw * 1000 / 60
       local powered = controller.energy > 0
       if powered then
@@ -562,10 +583,10 @@ function M.update()
 
   rs.ranges = ranges
 
-  -- Capacity: the store has exactly as many slots as the disks provide.
+  -- Capacity: how many items the disks let the store hold.
   local vaults = {}   -- surface index -> the store, where a powered network has capacity or items
   for surface_index, network in pairs(networks) do
-    vaults[surface_index] = fit_vault(game.surfaces[surface_index], network.force, math.min(MAX_SLOTS, network.slots), network.position)
+    vaults[surface_index] = fit_vault(game.surfaces[surface_index], network.force, network.slots, network.position)
   end
 
   for unit_number, interface in pairs(rs.interfaces) do
@@ -588,8 +609,8 @@ function M.update()
   local stats = {}
   for surface_index, network in pairs(networks) do
     local inventory = vault_inventory(game.surfaces[surface_index], network.force)
-    local total = math.min(MAX_SLOTS, network.slots)
-    local used = inventory and math.min(total, used_slots(inventory)) or 0
+    local total = network.slots
+    local used = inventory and used_items(inventory) or 0
     stats[surface_index] = {slots = total, used = used}
   end
   rs.stats = stats

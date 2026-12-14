@@ -54,7 +54,7 @@ local function refresh(player)
     body.fill.value = 0
     return
   end
-  body.status.caption = {"imf.rs-view-status", used, capacity}
+  body.status.caption = {"imf.rs-view-status", util.format_number(used), util.format_number(capacity)}
   body.fill.value = capacity > 0 and math.min(1, used / capacity) or 1
   body.fill.style.color = used >= capacity and {1, 0.25, 0.2} or (used >= capacity * 0.8 and {1, 0.8, 0.2} or {0.3, 0.85, 0.35})
   grid.add{type = "sprite-button", name = "imf_view_store", sprite = "utility/import", style = "slot_button",
@@ -81,7 +81,7 @@ local function open(player, interface)
   handle.style.height = 24
   handle.style.minimal_width = 40
   bar.add{type = "button", name = "imf_view_slots", caption = {"imf.rs-view-slots"}, tooltip = {"imf.rs-view-slots-tip"},
-    style = "frame_button", tags = {imf_view = "slots"}}.style.width = 60
+    style = "frame_button", tags = {imf_view = "slots"}}.style.width = 64
   bar.add{type = "sprite-button", name = "imf_view_close", sprite = "utility/close", style = "frame_action_button",
     tags = {imf_view = "close"}}
   local body = frame.add{type = "frame", name = "body", style = "inside_shallow_frame_with_padding", direction = "vertical"}

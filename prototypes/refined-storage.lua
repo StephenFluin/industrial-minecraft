@@ -121,8 +121,7 @@ do
   legacy.placeable_by = {item = "imf-storage-interface", count = 1}
   new[#new + 1] = legacy
 
-  -- The interface is a proxy onto the network's hidden store, which has exactly as many slots as
-  -- the disks provide.
+  -- The interface is a proxy onto the network's hidden store.
   local e = lib.derive("proxy-container", "proxy-container", "imf-storage-terminal", icons)
   e.hidden = nil
   e.hidden_in_factoriopedia = nil
@@ -143,7 +142,28 @@ do
   placeable("imf-storage-interface", "b", icons)
   new[#new].place_result = "imf-storage-terminal"
 
-  -- The hidden stores, one prototype per size.
+  -- The hidden store. Each slot holds any amount of one item; the script limits the total.
+  new[#new + 1] =
+  {
+    type = "container",
+    name = "imf-storage-vault",
+    localised_name = {"entity-name.imf-storage-terminal"},
+    icons = icons,
+    hidden = true,
+    hidden_in_factoriopedia = true,
+    flags = {"not-on-map", "placeable-off-grid", "not-blueprintable", "not-deconstructable", "not-flammable",
+      "not-repairable", "not-upgradable", "not-in-kill-statistics", "hide-alt-info"},
+    selectable_in_game = false,
+    max_health = 1000,
+    collision_box = {{-0.1, -0.1}, {0.1, 0.1}},
+    collision_mask = {layers = {}},
+    inventory_size = shared.rs.vault_slots,
+    inventory_type = "with_custom_stack_size",
+    inventory_properties = {stack_size_min = 1000000000, stack_size_max = 1000000000, with_bar = true},
+    picture = util.empty_sprite()
+  }
+
+  -- The slot-based stores of 0.11 and 0.12, kept so those saves load and can be converted.
   for size = shared.rs.slot_step, shared.rs.max_slots, shared.rs.slot_step do
     new[#new + 1] =
     {
@@ -238,7 +258,7 @@ for index, disk in ipairs(shared.rs.disks) do
     subgroup = "imf-storage",
     order = "d" .. index,
     stack_size = 10,
-    localised_description = {"imf.disk-description", tostring(disk.slots)}
+    localised_description = {"imf.disk-description", util.format_number(disk.items)}
   }
   if index == 1 then
     recipe(name, nil, 3, {i("imf-quartz-enriched-iron", 4), i("imf-glass", 2), i("imf-basic-processor", 1)})
