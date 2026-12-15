@@ -18,6 +18,7 @@ Date: 2026-12-13
     - The crafting menu keeps each family on one row, base machine first: the macerator with the crushing factories, the electric furnace with the smelting factories, the ore washer with the washing factories, the BatBox with the energy cells, the solar panel with the Powah solar panels, the generator with the furnators, and the lava pump and geothermal generator with the magmators. The energizing orb sits with its rods.
     - Iron and copper processing each have their own row, from dust to crystal, with every recipe that steps an item back down next to it. Alloys and control circuits share a row, the basic capacitor leads the Powah capacitors, and storage disks have their own row.
   Bugfixes:
+    - The logistic storage interface now supplies rocket silos that request items for space platforms. A silo only takes on a platform's request once its robot network holds a full rocket of the items, and the interface only put out what was already requested, so neither moved. While a silo has a rocket ready, the interface now offers up to a rocket's worth of each item the platform above is short of.
     - Clicks in the storage interface window are no longer lost. The window rebuilt every button twice a second and whenever your inventory changed, so a click that straddled a rebuild did nothing; it now only updates the counts.
     - Clicking in the window of a storage interface that is offline says why nothing happened instead of doing nothing.
 ---------------------------------------------------------------------------------------------------

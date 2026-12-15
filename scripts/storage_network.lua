@@ -266,12 +266,69 @@ local function construction_needs(robots)
   return needs
 end
 
+-- What the space platforms stopped above a planet ask to have sent up from it and do not have
+-- yet: "name/quality" -> how many to offer the silo, added to `into`.
+local function platform_needs(surface, force, into)
+  local planet = surface.planet
+  if not planet then return end
+  local lift = prototypes.utility_constants.default_rocket_lift_weight
+  for _, platform in pairs(force.platforms) do
+    local hub = platform.valid and platform.hub
+    local at = platform.valid and platform.space_location
+    if hub and hub.valid and at and at.name == planet.name then
+      local asked = {}
+      for _, section in pairs(hub.get_logistic_sections().sections) do
+        if section.active then
+          for _, filter in pairs(section.filters) do
+            local value, from = filter.value, filter.import_from
+            from = from and (type(from) == "string" and from or from.name)
+            if value and value.name and (value.type or "item") == "item" and (filter.min or 0) > 0
+              and (not from or from == planet.name) then
+              local key = value.name .. "/" .. (value.quality or "normal")
+              asked[key] = (asked[key] or 0) + filter.min * (section.multiplier or 1)
+            end
+          end
+        end
+      end
+      for key, count in pairs(asked) do
+        local name, quality = key:match("^(.*)/([^/]*)$")
+        local short = count - hub.get_item_count{name = name, quality = quality}
+        local item = prototypes.item[name]
+        if short > 0 and item then
+          -- the silo only takes on a request once a whole rocket can be filled, topped up with
+          -- more of what is asked for, so offer up to a rocket's worth of each item
+          local per_rocket = item.weight > 0 and math.floor(lift / item.weight) or short
+          into[key] = math.max(into[key] or 0, short, per_rocket)
+        end
+      end
+    end
+  end
+end
+
 -- What a robot network is asking for and cannot supply: "name/quality" -> {name, quality, count}.
 -- A request counts for what its owner does not have and no robot is already bringing.
 local function unmet_requests(robots)
   local unmet = {}
+  local platforms   -- what platforms above ask for, looked up once
   for _, point in pairs(robots.requester_points) do
     local owner = point.owner
+    -- A rocket silo that requests items for platforms only takes on a platform's request once
+    -- the robot network holds a rocket's worth of them, so those are counted here until it does
+    -- (only while it has a rocket ready: cargo already on its way is not in the hub yet).
+    if point.enabled and owner.valid and owner.type == "rocket-silo" and not platforms
+      and owner.use_transitional_requests and not owner.transitional_request_target
+      and owner.rocket_silo_status == defines.rocket_silo_status.rocket_ready then
+      platforms = {}
+      platform_needs(owner.surface, owner.force, platforms)
+      for key, count in pairs(platforms) do
+        local name, quality = key:match("^(.*)/([^/]*)$")
+        if prototypes.item[name] then
+          local entry = unmet[key] or {name = name, quality = quality, count = 0}
+          entry.count = entry.count + count
+          unmet[key] = entry
+        end
+      end
+    end
     if point.enabled and owner.valid then
       local coming = {}
       for _, item in pairs(point.targeted_items_deliver) do

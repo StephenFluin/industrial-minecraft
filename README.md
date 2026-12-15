@@ -94,7 +94,10 @@ the vanilla reactor's neighbour bonus.
    controller. Robots treat it as a storage chest: what they drop off goes into the network, and when a requester
    chest or a player asks for something the robots cannot find elsewhere, the network puts it there for them to
    collect. It supplies construction robots the same way: items for ghosts, tile ghosts, upgrades and module
-   requests inside the roboports' construction area.
+   requests inside the roboports' construction area. It also feeds rocket silos that request items for space
+   platforms: a silo only takes on a platform's request once robots can reach a full rocket of the items, so
+   while a silo has a rocket ready the interface offers up to a rocket's worth of each item the platform above
+   is short of.
 
 To move more, fit **Storage speed upgrades**: open an importer or exporter and click one of its four speed slots
 with the card in hand. Each card doubles what it moves, from 24 items a second up to 384, and adds to the controller's
