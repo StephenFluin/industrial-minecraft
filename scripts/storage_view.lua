@@ -63,8 +63,10 @@ local function key_of(name, quality) return name .. "/" .. (quality or "normal")
 -- created when its item appears and destroyed when it is gone; otherwise just its count and
 -- tooltip change, and it is moved into place by swapping. Rebuilding would destroy the button
 -- under the mouse between press and release, and the game would drop the click. `first` is the
--- index of the first item button (after any fixed buttons at the start of the grid).
-local function sync(grid, items, kind, tooltip_key, first)
+-- index of the first item button (after any fixed buttons at the start of the grid). With `hold`,
+-- buttons already shown keep their order and new items go after them, so a list sorted by count
+-- does not reshuffle as counts change.
+local function sync(grid, items, kind, tooltip_key, first, hold)
   local existing = {}
   for _, child in pairs(grid.children) do
     local tags = child.tags
@@ -72,6 +74,18 @@ local function sync(grid, items, kind, tooltip_key, first)
       local key = key_of(tags.item, tags.quality)
       if existing[key] then child.destroy() else existing[key] = child end
     end
+  end
+  if hold then
+    local place, held, added = {}, {}, {}
+    for key, button in pairs(existing) do place[key] = button.get_index_in_parent() end
+    for _, item in ipairs(items) do
+      local at = place[key_of(item.name, item.quality)]
+      if at then held[#held + 1] = {at = at, item = item} else added[#added + 1] = item end
+    end
+    table.sort(held, function(a, b) return a.at < b.at end)
+    items = {}
+    for _, entry in ipairs(held) do items[#items + 1] = entry.item end
+    for _, item in ipairs(added) do items[#items + 1] = item end
   end
   local wanted = {}
   for _, item in ipairs(items) do wanted[key_of(item.name, item.quality)] = true end
@@ -99,7 +113,9 @@ local function sync(grid, items, kind, tooltip_key, first)
   end
 end
 
-local function refresh(player)
+-- `resort` puts a list sorted by count back in order; otherwise it holds its order while counts
+-- change, and is only sorted again when the window opens, the search changes or the sort is switched.
+local function refresh(player, resort)
   local view = views()[player.index]
   local frame = player.gui.screen[FRAME]
   if not (view and frame) then return end
@@ -110,7 +126,8 @@ local function refresh(player)
   -- the player's own items, one button per kind
   local main = player.get_main_inventory()
   local mode = sort_mode(player)
-  sync(frame.panes.mine.scroll.grid, main and totals(main, "", mode) or {}, "mine", "imf.rs-view-mine", 1)
+  local hold = mode == "count" and not resort
+  sync(frame.panes.mine.scroll.grid, main and totals(main, "", mode) or {}, "mine", "imf.rs-view-mine", 1, hold)
   local grid = body.scroll.grid
   if not inventory then
     grid.clear()
@@ -125,7 +142,7 @@ local function refresh(player)
     grid.add{type = "sprite-button", name = "imf_view_store", sprite = "utility/import", style = "slot_button",
       tooltip = {"imf.rs-view-store"}, tags = {imf_view = "store"}, index = 1}
   end
-  sync(grid, totals(inventory, view.search or "", mode), "item", "imf.rs-view-item", 2)
+  sync(grid, totals(inventory, view.search or "", mode), "item", "imf.rs-view-item", 2, hold)
 end
 
 local function open(player, interface)
@@ -272,7 +289,7 @@ function V.on_gui_text_changed(player, element)
   local view = views()[player.index]
   if view then
     view.search = element.text:lower()
-    refresh(player)
+    refresh(player, true)
   end
 end
 
@@ -280,7 +297,7 @@ function V.on_gui_switch_state_changed(player, element)
   if element.name ~= "imf_view_sort" or not views()[player.index] then return end
   storage.rs.view_sort = storage.rs.view_sort or {}
   storage.rs.view_sort[player.index] = element.switch_state == "right" and "count" or nil
-  refresh(player)
+  refresh(player, true)
 end
 
 function V.on_gui_click(player, event)
