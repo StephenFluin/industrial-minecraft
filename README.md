@@ -102,6 +102,11 @@ power draw.
 
 When several exporters want the same item and there is not enough, it is split evenly between them.
 
+A **Request monitor** within range of the controller shows what the exporters ask for that storage has none of,
+with the number of exporters waiting on each item. Hover it for a count, open it for the list. It also outputs the
+list on the circuit network, one signal per missing item with the number of exporters as its value, so you can
+light a lamp or start production when something runs out.
+
 When the network is full nothing is lost: importers stop and the items stay where they are.
 
 ![Controller, disk drive, interfaces, importer and exporters](docs/storage-and-farms.png)

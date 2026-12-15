@@ -52,6 +52,7 @@ MACHINES = {
                    "glow": "anim"},
     "interface": {"tiles": 1, "view": (2.5, 2.5), "target_z": 0.3, "columns": 1, "frames": 1, "led": (0.3, 0.85, 1.0)},
     "disk-drive": {"tiles": 1, "view": (2.5, 2.5), "target_z": 0.3, "columns": 1, "frames": 1, "led": (0.3, 0.85, 1.0)},
+    "request-monitor": {"tiles": 1, "view": (2.5, 2.5), "target_z": 0.45, "columns": 1, "frames": 1, "led": (1.0, 0.3, 0.22)},
     # 1x1 and rotatable: four frames, one per facing, in the order an inserter's platform sheet uses
     "importer": {"tiles": 1, "view": (2.5, 2.5), "target_z": 0.2, "columns": 4, "frames": 4, "turntable": (180, 90, 0, -90)},
     "exporter": {"tiles": 1, "view": (2.5, 2.5), "target_z": 0.2, "columns": 4, "frames": 4, "turntable": (180, 90, 0, -90)},
@@ -1596,6 +1597,32 @@ if bpy:
         for sx in (-1, 1):
             rod("grip", (sx * 0.39, -0.2, 0.52), (sx * 0.39, 0.06, 0.7), 0.014, m["steel"], 6)
 
+    # ---------------------------------------------------------------- request monitor (1x1)
+    def build_request_monitor(m):
+        """An upright display on a post: a list of missing items, each flagged by a warning light,
+        under a blinking beacon."""
+        tilt = (rad(-12), 0, 0)
+        box("base", (0.8, 0.8, 0.12), (0, 0, 0.06), m["dark"], 0.03)
+        bolts("base-bolts", [(sx * 0.33, sy * 0.33, 0.125) for sx in (-1, 1) for sy in (-1, 1)], m["steel"], 0.03, 0.02)
+        box("plinth", (0.46, 0.36, 0.14), (0, 0.06, 0.19), m["casing"], 0.03)
+        box("post", (0.16, 0.14, 0.36), (0, 0.1, 0.42), m["dark"], 0.02)
+        box("housing", (0.76, 0.16, 0.56), (0, 0.04, 0.84), m["casing"], 0.04, rotation=tilt)
+        box("bezel", (0.7, 0.03, 0.5), (0, -0.045, 0.84), m["accent"], 0.012, rotation=tilt)
+        box("screen", (0.62, 0.03, 0.42), (0, -0.055, 0.845), m["screen"], 0.01, rotation=tilt)
+        # rows of the list: an item square, a bar of text and a warning light each
+        rows = 4
+        for k in range(rows):
+            z = 0.99 - k * 0.095
+            y = -0.075 + (z - 0.84) * math.tan(rad(12))   # the screen leans back
+            box("row-icon", (0.06, 0.008, 0.06), (-0.24, y, z), m["black"], 0.0, rotation=tilt)
+            box("row-text", (0.26 - (k % 2) * 0.07, 0.008, 0.028), (-0.04 - (k % 2) * 0.035, y, z), m["black"], 0.0, rotation=tilt)
+            box("row-flag", (0.05, 0.012, 0.05), (0.23, y, z), m["led1"], 0.0, rotation=tilt)
+        box("title-bar", (0.56, 0.008, 0.03), (0, -0.075 + 0.2 * math.tan(rad(12)), 1.04), m["led2"], 0.0, rotation=tilt)
+        for sx in (-1, 1):
+            box("side-rail", (0.04, 0.12, 0.5), (sx * 0.38, 0.05, 0.84), m["steel"], 0.01, rotation=tilt)
+        beacon(m, (0.26, 0.1, 1.12))
+        cable("lead", (0.0, 0.17, 0.3), (0.3, 0.4, 0.12), m["rubber"], 0.02, 0.018)
+
     # ---------------------------------------------------------------- disk drive (1x1)
     def build_disk_drive(m):
         """A rack cabinet with four disk bays, each with a handle and status lights, and a vented top."""
@@ -1745,7 +1772,7 @@ if bpy:
 
     BUILDERS = {"energizing-orb": build_energizing_orb, "energizing-rod": build_energizing_rod,
                 "farm": build_farm, "controller": build_controller, "interface": build_interface,
-                "disk-drive": build_disk_drive, "importer": lambda m: build_port(m, False),
+                "disk-drive": build_disk_drive, "request-monitor": build_request_monitor, "importer": lambda m: build_port(m, False),
                 "exporter": lambda m: build_port(m, True),
                 "crusher": build_crusher, "smelter": build_smelter, "infuser": build_infuser, "washer": build_washer,
                 "crystallizer": build_crystallizer, "injector": build_injector, "dissolver": build_dissolver}

@@ -339,13 +339,16 @@ script.on_event(defines.events.on_gui_opened, function(event)
     local player = game.get_player(event.player_index)
     storage_network.on_gui_opened(player, event.entity)
     if event.entity.valid then storage_network.view.on_gui_opened(player, event.entity) end
+    if event.entity.valid then storage_network.monitor.on_gui_opened(player, event.entity) end
   end
 end)
 script.on_event(defines.events.on_gui_closed, function(event)
   storage_network.view.on_gui_closed(game.get_player(event.player_index), event.element)
+  storage_network.monitor.on_gui_closed(game.get_player(event.player_index), event.element)
 end)
 script.on_event(defines.events.on_gui_click, function(event)
   storage_network.view.on_gui_click(game.get_player(event.player_index), event)
+  storage_network.monitor.on_gui_click(game.get_player(event.player_index), event)
   storage_network.on_gui_click(game.get_player(event.player_index), event)
 end)
 script.on_event(defines.events.on_player_main_inventory_changed, function(event)

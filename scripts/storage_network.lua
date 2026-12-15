@@ -26,6 +26,7 @@ local SLOTS = "imf-storage-controller-slots"
 local DRIVE = "imf-disk-drive"
 local IMPORTER = "imf-storage-importer"
 local EXPORTER = "imf-storage-exporter"
+local MONITOR = "imf-request-monitor"
 local PORT_ITEMS = shared.rs.port_items
 
 local DISK_SLOTS = {}
@@ -44,7 +45,7 @@ local FACING =
 }
 local RED, YELLOW, GREEN = defines.entity_status_diode.red, defines.entity_status_diode.yellow, defines.entity_status_diode.green
 
-M.names = {CONTROLLER, INTERFACE, LEGACY_INTERFACE, IMPORTER, EXPORTER, LOGISTIC, DRIVE}
+M.names = {CONTROLLER, INTERFACE, LEGACY_INTERFACE, IMPORTER, EXPORTER, LOGISTIC, DRIVE, MONITOR}
 M.interval = 30
 
 function M.setup()
@@ -61,6 +62,9 @@ function M.setup()
   storage.rs.logistic_online = storage.rs.logistic_online or {}
   storage.rs.port_speed = storage.rs.port_speed or {}
   storage.rs.all_drives = storage.rs.all_drives or {}
+  storage.rs.monitors = storage.rs.monitors or {}
+  storage.rs.unmet = storage.rs.unmet or {}
+  storage.rs.monitor_online = storage.rs.monitor_online or {}
 end
 
 function M.reset()
@@ -68,7 +72,7 @@ function M.reset()
   local vaults = storage.rs and storage.rs.vaults or {}
   local extra_filters = storage.rs and storage.rs.extra_filters or {}
   storage.rs = {controllers = {}, interfaces = {}, ports = {}, vaults = vaults, drives = {}, extra_filters = extra_filters,
-    logistic = {}, logistic_online = {}, all_drives = {},
+    logistic = {}, logistic_online = {}, all_drives = {}, monitors = {}, unmet = {}, monitor_online = {},
     port_speed = storage.rs and storage.rs.port_speed or {},
     capacity = storage.rs and storage.rs.capacity or {}, slots = storage.rs and storage.rs.slots or {}}
 end
@@ -143,7 +147,8 @@ local function status(entity, diode, key, parameter)
   entity.custom_status = {diode = diode, label = {key, parameter}}
 end
 
--- The port's filter slots as a test: allowed(name, quality) -> boolean, plus whether any filter is set.
+-- The port's filter slots as a test: allowed(name, quality) -> boolean, plus whether any filter is
+-- set, the filters themselves and whether they are a blacklist.
 local function read_filters(port)
   local list = {}
   if port.use_filters then
@@ -163,7 +168,7 @@ local function read_filters(port)
     end
     return blacklist or #list == 0
   end
-  return allowed, #list > 0
+  return allowed, #list > 0, list, blacklist
 end
 
 -- Switched off by a circuit or logistic condition?
@@ -414,6 +419,115 @@ local function run_exporter(port, target, network, allowed, share)
       end
     end
   end
+end
+
+-- Exporter requests the network cannot fill: for each store ("surface:force"), the items some
+-- exporter's filter asks for, that its target still has room or a need for, and that the network
+-- holds none of, with how many exporters are waiting on each. Blacklist exporters ask for nothing
+-- in particular, so they are left out.
+local function unmet_exports(jobs)
+  local unmet, stock = {}, {}
+  for _, job in ipairs(jobs) do
+    local port, target, network = job.port, job.target, job.network
+    if not job.blacklist and port.valid and target.valid and network.valid then
+      local owner = network.entity_owner.unit_number
+      local have = stock[owner]
+      if not have then
+        have = {}
+        for _, item in pairs(network.get_contents()) do
+          have[item.name] = (have[item.name] or 0) + item.count
+          have[item.name .. "/" .. (item.quality or "normal")] = item.count
+        end
+        stock[owner] = have
+      end
+      local amounts, default = wanted_amounts(target)
+      local store = vault_key(port.surface, port.force)
+      local seen = {}
+      for _, filter in ipairs(job.list) do
+        local name, quality = filter.name, filter.quality
+        -- a filter without a quality takes any quality
+        local key = name .. "/" .. (quality or "normal")
+        local held = quality and have[key] or have[name]
+        if not seen[key] and prototypes.item[name] and not held then
+          seen[key] = true
+          local want = amounts and amounts[name] or default
+          local id = {name = name, quality = quality or "normal"}
+          local short
+          if want == math.huge then short = target.can_insert(id)
+          else short = want > 0 and target.get_item_count(id) < want end
+          if short then
+            local list = unmet[store] or {}
+            unmet[store] = list
+            local entry = list[key]
+            if not entry then
+              entry = {name = name, quality = quality or "normal", exporters = 0}
+              list[key] = entry
+            end
+            entry.exporters = entry.exporters + 1
+          end
+        end
+      end
+    end
+  end
+  -- most-waited-for first, then by name
+  for store, list in pairs(unmet) do
+    local sorted = {}
+    for _, entry in pairs(list) do sorted[#sorted + 1] = entry end
+    table.sort(sorted, function(a, b)
+      if a.exporters ~= b.exporters then return a.exporters > b.exporters end
+      if a.name ~= b.name then return a.name < b.name end
+      return a.quality < b.quality
+    end)
+    unmet[store] = sorted
+  end
+  return unmet
+end
+
+-- Monitors show the unmet requests in their status and put them out as circuit signals, one per
+-- item, its value the number of exporters waiting on it.
+local function update_monitors(online)
+  local rs = storage.rs
+  rs.monitor_online = {}
+  rs.monitor_signals = rs.monitor_signals or {}
+  for unit_number, monitor in pairs(rs.monitors) do
+    if not monitor.valid then
+      rs.monitors[unit_number] = nil
+      rs.monitor_signals[unit_number] = nil
+    else
+      local list = {}
+      if not online[unit_number] then
+        status(monitor, RED, "imf.rs-interface-offline")
+      else
+        rs.monitor_online[unit_number] = true
+        list = rs.unmet[vault_key(monitor.surface, monitor.force)] or {}
+        if #list == 0 then
+          status(monitor, GREEN, "imf.rs-monitor-all-met")
+        else
+          status(monitor, YELLOW, "imf.rs-monitor-unmet", #list)
+        end
+      end
+      local filters, signature = {}, {}
+      for index, entry in ipairs(list) do
+        if index > 1000 then break end
+        filters[index] = {value = {type = "item", name = entry.name, quality = entry.quality, comparator = "="}, min = entry.exporters}
+        signature[index] = entry.name .. "/" .. entry.quality .. "=" .. entry.exporters
+      end
+      signature = table.concat(signature, ",")
+      if rs.monitor_signals[unit_number] ~= signature then
+        rs.monitor_signals[unit_number] = signature
+        local behavior = monitor.get_or_create_control_behavior()
+        local section = behavior.sections_count > 0 and behavior.get_section(1) or behavior.add_section()
+        section.filters = filters
+        for index = behavior.sections_count, 2, -1 do behavior.remove_section(index) end
+      end
+    end
+  end
+end
+
+-- The unmet requests a monitor sees, or nil while it is offline.
+function M.unmet(monitor)
+  if not storage.rs.monitor_online[monitor.unit_number] then return nil end
+  return storage.rs.unmet[vault_key(monitor.surface, monitor.force)] or {}
 end
 
 -- Each controller has a hidden four-slot container on top of it that holds its range upgrades.
@@ -826,6 +940,8 @@ function M.on_built(entity)
     storage.rs.logistic[entity.unit_number] = entity
   elseif entity.name == DRIVE then
     storage.rs.all_drives[entity.unit_number] = entity
+  elseif entity.name == MONITOR then
+    storage.rs.monitors[entity.unit_number] = entity
   else
     return false
   end
@@ -852,6 +968,7 @@ function M.update()
       local interfaces = surface.find_entities_filtered{name = {INTERFACE, LOGISTIC}, force = controller.force, area = area}
       local drives = surface.find_entities_filtered{name = DRIVE, force = controller.force, area = area}
       local ports = surface.find_entities_filtered{name = {IMPORTER, EXPORTER}, force = controller.force, area = area}
+      local monitors = surface.find_entities_filtered{name = MONITOR, force = controller.force, area = area}
       local slots, disk_kw = 0, 0
       for _, drive in pairs(drives) do
         if not counted_drives[drive.unit_number] then
@@ -864,7 +981,7 @@ function M.update()
           end
         end
       end
-      local kw = shared.rs.base_kw + #interfaces * shared.rs.interface_kw + disk_kw
+      local kw = shared.rs.base_kw + (#interfaces + #monitors) * shared.rs.interface_kw + disk_kw
       -- speed upgrades in importers and exporters are paid for here
       for _, port in pairs(ports) do
         local cards = rs.port_speed[port.unit_number]
@@ -882,6 +999,7 @@ function M.update()
         for _, drive in pairs(drives) do online_drives[drive.unit_number] = drive end
         for _, interface in pairs(interfaces) do online[interface.unit_number] = true end
         for _, port in pairs(ports) do online[port.unit_number] = true end
+        for _, monitor in pairs(monitors) do online[monitor.unit_number] = true end
         if slots == 0 then
           controller.custom_status = {diode = YELLOW, label = {"imf.rs-no-disks"}}
         else
@@ -1047,11 +1165,11 @@ function M.update()
           status(port, GREEN, "imf.rs-port-working", target.localised_name)
         end
       else
-        local allowed, has_filter = read_filters(port)
+        local allowed, has_filter, list, blacklist = read_filters(port)
         if not has_filter then
           status(port, YELLOW, "imf.rs-port-no-filter")
         else
-          jobs[#jobs + 1] = {port = port, target = target, network = network, allowed = allowed}
+          jobs[#jobs + 1] = {port = port, target = target, network = network, allowed = allowed, list = list, blacklist = blacklist}
           status(port, GREEN, "imf.rs-port-working", target.localised_name)
         end
       end
@@ -1074,9 +1192,14 @@ function M.update()
     end
     run_exporter(job.port, job.target, job.network, job.allowed, shares[owner])
   end
+  rs.unmet = unmet_exports(jobs)
+  update_monitors(online)
+  M.monitor.update()
 end
 
 M.view = require("scripts.storage_view")
 M.view.init(M)
+M.monitor = require("scripts.request_monitor")
+M.monitor.init(M)
 
 return M

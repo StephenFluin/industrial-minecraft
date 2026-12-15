@@ -12,6 +12,7 @@ return
   ["controller"] = {width = 252, height = 302, shift = {0.0, -0.6844}, frame_count = 32, line_length = 8, glow_frames = 32, light = {0.3, 0.8, 1.0}, shadow_width = 286, shadow_height = 274, shadow_shift = {0.1719, -0.4344}},
   ["interface"] = {width = 60, height = 92, shift = {0.0, -0.3937}, frame_count = 1, line_length = 1, glow_frames = 1, light = nil, shadow_width = 104, shadow_height = 78, shadow_shift = {0.2188, -0.0969}},
   ["disk-drive"] = {width = 60, height = 90, shift = {0.0, -0.3781}, frame_count = 1, line_length = 1, glow_frames = 1, light = nil, shadow_width = 100, shadow_height = 92, shadow_shift = {0.2812, -0.05}},
+  ["request-monitor"] = {width = 56, height = 92, shift = {0.0, -0.45}, frame_count = 1, line_length = 1, glow_frames = 1, light = nil, shadow_width = 112, shadow_height = 66, shadow_shift = {0.375, -0.1531}},
   ["importer"] = {width = 76, height = 90, shift = {0.0, -0.1531}, frame_count = 4, line_length = 4, glow_frames = 4, light = nil, shadow_width = 76, shadow_height = 84, shadow_shift = {0.125, -0.0438}},
   ["exporter"] = {width = 76, height = 90, shift = {0.0, -0.1531}, frame_count = 4, line_length = 4, glow_frames = 4, light = nil, shadow_width = 76, shadow_height = 84, shadow_shift = {0.125, -0.0438}},
   ["energizing-orb"] = {width = 176, height = 244, shift = {0.0, -0.6562}, frame_count = 32, line_length = 8, glow_frames = 32, light = {0.78, 0.6, 1.0}, shadow_width = 254, shadow_height = 190, shadow_shift = {0.5156, -0.0781}},

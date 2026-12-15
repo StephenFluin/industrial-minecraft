@@ -344,6 +344,24 @@ port("imf-storage-importer", "e1", {r = 0.35, g = 0.67, b = 1.0},
 port("imf-storage-exporter", "e2", {r = 1.0, g = 0.63, b = 0.24},
   {i("fast-inserter", 1), i("imf-quartz-enriched-iron", 2), i("imf-basic-processor", 1)})
 
+---------------------------------------------------------------------------
+-- Request monitor: lists what the network's exporters ask for and the network has none of, with
+-- how many exporters are waiting on each, and puts the same list out on the circuit network. It is
+-- a constant combinator whose signals the script writes; opening it shows the list instead.
+---------------------------------------------------------------------------
+do
+  local icons = lib.rendered_icons("request-monitor", nil, RS_TINT)
+  local e = lib.derive("constant-combinator", "constant-combinator", "imf-request-monitor", icons)
+  e.flags = {"placeable-neutral", "player-creation", "not-rotatable"}
+  local picture = lib.rendered("request-monitor", nil, RS_TINT, true, true)
+  e.sprites = {north = picture, east = picture, south = picture, west = picture}
+  e.activity_led_sprites = nil
+  e.max_health = 150
+  new[#new + 1] = e
+  placeable("imf-request-monitor", "e3", icons)
+  recipe("imf-request-monitor", nil, 2, {i("imf-quartz-enriched-iron", 2), i("imf-basic-processor", 1), i("imf-glass", 2)})
+end
+
 data:extend(new)
 
 local function unlock(...)
@@ -359,7 +377,7 @@ data:extend({
     icons = {{icon = "__base__/graphics/technology/logistic-system.png", icon_size = 256, tint = RS_TINT}},
     effects = unlock("imf-quartz-enriched-iron", "imf-basic-processor", "imf-advanced-processor", "imf-storage-controller",
       "imf-storage-interface", "imf-logistic-interface", "imf-range-upgrade", "imf-disk-drive", "imf-storage-disk-1k", "imf-storage-disk-4k", "imf-storage-importer",
-      "imf-storage-exporter"),
+      "imf-storage-exporter", "imf-request-monitor"),
     prerequisites = {"imf-factories-1", "advanced-circuit"},
     unit = {count = 150, ingredients = {{"automation-science-pack", 1}, {"logistic-science-pack", 1}}, time = 30}
   },
