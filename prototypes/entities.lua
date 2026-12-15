@@ -81,7 +81,7 @@ do
     animation = {north = north, east = east, south = north, west = east},
     idle_animation = nil
   }
-  new[#new + 1] = machine_item("imf-generator", "imf-power", "a[generator]", icons, 20)
+  new[#new + 1] = machine_item("imf-generator", "imf-powah-furnators", "t0", icons, 20)
 end
 
 ---------------------------------------------------------------------------
@@ -104,7 +104,7 @@ do
   -- Rendered from a 3D model: an open hopper with two toothed rollers.
   e.graphics_set = lib.rendered_set("crusher", M.iron, A.steel)
   new[#new + 1] = e
-  new[#new + 1] = machine_item("imf-macerator", "imf-machines", "a[macerator]", icons)
+  new[#new + 1] = machine_item("imf-macerator", "imf-crushers", "t0", icons)
 end
 
 ---------------------------------------------------------------------------
@@ -122,7 +122,7 @@ do
   -- stack top in the model is 0.92 tiles right and 1.32 up; the smoke sprite is 94 px tall
   e.graphics_set = lib.rendered_set("smelter", M.iron, A.copper, nil, {flicker = true, smoke = {shift = {0.92, -2.6}}})
   new[#new + 1] = e
-  new[#new + 1] = machine_item("imf-electric-furnace", "imf-machines", "b[electric-furnace]", icons)
+  new[#new + 1] = machine_item("imf-electric-furnace", "imf-smelters", "t0", icons)
 end
 
 ---------------------------------------------------------------------------
@@ -140,7 +140,7 @@ do
   e.graphics_set = lib.rendered_set("washer", M.mek, A.water)
   lib.add_pipes(e)
   new[#new + 1] = e
-  new[#new + 1] = machine_item("imf-ore-washer", "imf-machines", "c[ore-washer]", icons)
+  new[#new + 1] = machine_item("imf-ore-washer", "imf-washers", "t0", icons)
 end
 
 ---------------------------------------------------------------------------
@@ -160,7 +160,7 @@ do
   lib.reskin(e.graphics_set, "drill", M.hazard, A.black)
   lib.reskin(e.wet_mining_graphics_set, "drill", M.hazard, A.black)
   new[#new + 1] = e
-  new[#new + 1] = machine_item("imf-quarry", "imf-machines", "d[quarry]", icons, 10)
+  new[#new + 1] = machine_item("imf-quarry", "imf-machines", "a[quarry]", icons, 10)
 end
 
 ---------------------------------------------------------------------------
@@ -173,7 +173,7 @@ do
   e.max_health = 120
   lib.reskin(e.picture, "solar", M.cells, A.frame)
   new[#new + 1] = e
-  new[#new + 1] = machine_item("imf-solar-panel", "imf-power", "b[solar]", icons)
+  new[#new + 1] = machine_item("imf-solar-panel", "imf-powah-solar", "t0", icons)
 end
 
 do
@@ -190,7 +190,7 @@ do
   }
   lib.reskin(e.chargable_graphics, "cell", M.wood, A.copper)
   new[#new + 1] = e
-  new[#new + 1] = machine_item("imf-batbox", "imf-power", "c[batbox]", icons)
+  new[#new + 1] = machine_item("imf-batbox", "imf-powah-cells", "t0", icons)
 end
 
 ---------------------------------------------------------------------------
@@ -255,7 +255,7 @@ do
       max_sounds_per_prototype = 3
     }
   }
-  new[#new + 1] = machine_item("imf-wind-turbine", "imf-power", "d[wind]", icons)
+  new[#new + 1] = machine_item("imf-wind-turbine", "imf-power", "a[wind]", icons)
 end
 
 ---------------------------------------------------------------------------
@@ -271,7 +271,7 @@ do
   lib.reskin(e.graphics_set, "pumpjack", M.basalt, A.lava, true)
   lib.reskin(e.base_picture, "pumpjack", M.basalt, A.lava, true)
   new[#new + 1] = e
-  new[#new + 1] = machine_item("imf-lava-pump", "imf-power", "e[lava-pump]", icons, 20)
+  new[#new + 1] = machine_item("imf-lava-pump", "imf-powah-magmators", "a[lava-pump]", icons, 20)
 end
 
 do
@@ -289,7 +289,7 @@ do
   e.smoke = nil
   lib.reskin(e.pictures, "engine", M.basalt, A.lava, true)
   new[#new + 1] = e
-  new[#new + 1] = machine_item("imf-geothermal-generator", "imf-power", "f[geothermal]", icons, 20)
+  new[#new + 1] = machine_item("imf-geothermal-generator", "imf-powah-magmators", "t0", icons, 20)
 end
 
 data:extend(new)

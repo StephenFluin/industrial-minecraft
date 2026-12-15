@@ -11,6 +11,7 @@ local RS_TINT = {r = 0.3, g = 0.85, b = 1.0}
 local new =
 {
   {type = "item-subgroup", name = "imf-storage", group = "logistics", order = "z-imf"},
+  {type = "item-subgroup", name = "imf-storage-disks", group = "logistics", order = "z-imf-b"},
   {type = "item-subgroup", name = "imf-storage-components", group = "intermediate-products", order = "b-imf-g"}
 }
 
@@ -236,7 +237,7 @@ do
       {icon = "__base__/graphics/icons/radar.png", icon_size = 64, scale = 0.3, shift = {8, 8}}
     },
     subgroup = "imf-storage",
-    order = "d0",
+    order = "f1",
     stack_size = 1,
     localised_description = {"imf.range-upgrade-description", tostring(shared.rs.range_per_upgrade),
       tostring(shared.rs.max_range_upgrades)}
@@ -252,7 +253,7 @@ do
       {icon = "__base__/graphics/icons/speed-module.png", icon_size = 64, scale = 0.3, shift = {8, 8}}
     },
     subgroup = "imf-storage",
-    order = "d00",
+    order = "f2",
     stack_size = 10,
     localised_description = {"imf.speed-upgrade-description", tostring(shared.rs.max_speed_upgrades)}
   }
@@ -290,7 +291,7 @@ for index, disk in ipairs(shared.rs.disks) do
     name = name,
     icon = lib.icon("storage-disk-" .. disk.id),
     icon_size = 64,
-    subgroup = "imf-storage",
+    subgroup = "imf-storage-disks",
     order = "d" .. index,
     stack_size = 10,
     localised_description = {"imf.disk-description", util.format_number(disk.items), tostring(disk.kw)}

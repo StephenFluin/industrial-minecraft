@@ -17,11 +17,11 @@ end
 
 data:extend({
   material("imf-machine-casing", "a[casing]", {stack_size = 50}),
-  material("imf-iron-dust", "b[dust]-a[iron]"),
-  material("imf-copper-dust", "b[dust]-b[copper]"),
-  material("imf-coal-dust", "b[dust]-c[coal]", {fuel_categories = {"chemical"}, fuel_value = "6MJ"}),
-  material("imf-sand", "b[dust]-d[sand]"),
-  material("imf-glass", "c[glass]"),
-  material("imf-iron-clump", "d[clump]-a[iron]"),
-  material("imf-copper-clump", "d[clump]-b[copper]")
+  material("imf-iron-dust", "a[dust]", {subgroup = "imf-ore-iron"}),
+  material("imf-copper-dust", "a[dust]", {subgroup = "imf-ore-copper"}),
+  material("imf-coal-dust", "b[coal-dust]", {fuel_categories = {"chemical"}, fuel_value = "6MJ"}),
+  material("imf-sand", "c[sand]"),
+  material("imf-glass", "d[glass]"),
+  material("imf-iron-clump", "b[clump]", {subgroup = "imf-ore-iron"}),
+  material("imf-copper-clump", "b[clump]", {subgroup = "imf-ore-copper"})
 })

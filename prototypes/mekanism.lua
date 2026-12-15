@@ -4,26 +4,26 @@ local lib = require("prototypes.lib")
 local function i(name, amount) return {type = "item", name = name, amount = amount} end
 local function f(name, amount) return {type = "fluid", name = name, amount = amount} end
 
-local function material(name, order, stack)
+local function material(name, order, subgroup)
   return
   {
     type = "item",
     name = name,
     icon = lib.icon(name:sub(5)),
     icon_size = 64,
-    subgroup = "imf-materials",
+    subgroup = subgroup or "imf-materials",
     order = order,
-    stack_size = stack or 100
+    stack_size = 100
   }
 end
 
-local function machine_item(name, order, icons)
+local function machine_item(name, subgroup, order, icons)
   return
   {
     type = "item",
     name = name,
     icons = icons,
-    subgroup = "imf-factories",
+    subgroup = subgroup,
     order = order,
     place_result = name,
     stack_size = 50
@@ -50,22 +50,22 @@ local new =
   {type = "recipe-category", name = "imf-injecting"},
   {type = "recipe-category", name = "imf-dissolving"},
   {type = "recipe-category", name = "imf-crystallizing"},
-  {type = "item-subgroup", name = "imf-factories", group = "production", order = "a-imf-b"},
+  {type = "item-subgroup", name = "imf-factories", group = "production", order = "a-imf-e"},
 
-  material("imf-infused-alloy", "f[alloy]-a"),
-  material("imf-reinforced-alloy", "f[alloy]-b"),
-  material("imf-atomic-alloy", "f[alloy]-c"),
-  material("imf-obsidian", "c[obsidian]"),
-  material("imf-iron-shard", "d[shard]-a[iron]"),
-  material("imf-copper-shard", "d[shard]-b[copper]"),
-  material("imf-iron-crystal", "d[xcrystal]-a[iron]"),
-  material("imf-copper-crystal", "d[xcrystal]-b[copper]"),
+  material("imf-infused-alloy", "a[alloy]-a", "imf-alloys-circuits"),
+  material("imf-reinforced-alloy", "a[alloy]-b", "imf-alloys-circuits"),
+  material("imf-atomic-alloy", "a[alloy]-c", "imf-alloys-circuits"),
+  material("imf-obsidian", "e[obsidian]"),
+  material("imf-iron-shard", "c[shard]", "imf-ore-iron"),
+  material("imf-copper-shard", "c[shard]", "imf-ore-copper"),
+  material("imf-iron-crystal", "d[crystal]-b", "imf-ore-iron"),
+  material("imf-copper-crystal", "d[crystal]-b", "imf-ore-copper"),
 
   {type = "recipe-category", name = "imf-infusing"},
-  material("imf-basic-control-circuit", "g[circuit]-a"),
-  material("imf-advanced-control-circuit", "g[circuit]-b"),
-  material("imf-elite-control-circuit", "g[circuit]-c"),
-  material("imf-ultimate-control-circuit", "g[circuit]-d"),
+  material("imf-basic-control-circuit", "b[circuit]-a", "imf-alloys-circuits"),
+  material("imf-advanced-control-circuit", "b[circuit]-b", "imf-alloys-circuits"),
+  material("imf-elite-control-circuit", "b[circuit]-c", "imf-alloys-circuits"),
+  material("imf-ultimate-control-circuit", "b[circuit]-d", "imf-alloys-circuits"),
   recipe("imf-basic-control-circuit", "imf-infusing", 2,
     {i("electronic-circuit", 1), i("imf-copper-dust", 1)}, {i("imf-basic-control-circuit", 1)}),
   recipe("imf-advanced-control-circuit", "imf-infusing", 4,
@@ -112,11 +112,12 @@ for index, metal in ipairs({"iron", "copper"}) do
   }
   new[#new + 1] = recipe(shard, "imf-injecting", 2, {i(ore, 1), f("sulfuric-acid", 5)}, {i(shard, 4)}, {allow_productivity = true})
   new[#new + 1] = recipe(clump .. "-from-shard", "imf-washing", 1, {i(shard, 1), f("water", 10)}, {i(clump, 1)},
-    {allow_productivity = true, order = "d[clump]-" .. index .. "-b"})
-  new[#new + 1] = recipe(slurry, "imf-dissolving", 2, {i(ore, 1), f("sulfuric-acid", 10)}, {f(slurry, 50)}, {allow_productivity = true})
+    {allow_productivity = true, order = "c[shard]-b"})
+  new[#new + 1] = recipe(slurry, "imf-dissolving", 2, {i(ore, 1), f("sulfuric-acid", 10)}, {f(slurry, 50)},
+    {allow_productivity = true, subgroup = "imf-ore-" .. metal, order = "d[crystal]-a"})
   new[#new + 1] = recipe(crystal, "imf-crystallizing", 1, {f(slurry, 10)}, {i(crystal, 1)}, {allow_productivity = true})
   new[#new + 1] = recipe(shard .. "-from-crystal", "imf-injecting", 1, {i(crystal, 1), f("sulfuric-acid", 2)}, {i(shard, 1)},
-    {allow_productivity = true, order = "d[shard]-" .. index .. "-b"})
+    {allow_productivity = true, order = "d[crystal]-c"})
 end
 
 local function chem_machine(base, name, order, tint, category, energy, model, options)
@@ -132,7 +133,7 @@ local function chem_machine(base, name, order, tint, category, energy, model, op
   e.graphics_set = lib.rendered_set(model, lib.material.mek, tint, nil, options)
   lib.add_pipes(e)
   new[#new + 1] = e
-  new[#new + 1] = machine_item(name, order, icons)
+  new[#new + 1] = machine_item(name, "imf-factories", order, icons)
 end
 
 chem_machine("assembling-machine-3", "imf-metallurgic-infuser", "x[infuser]", {r = 1.0, g = 0.8, b = 0.45}, "imf-infusing", "120kW", "infuser")
@@ -163,30 +164,31 @@ local MEK =
 
 local tiers =
 {
-  {id = "basic", speed = 3, slots = 2, crusher = "140kW", smelter = "170kW", tint = MEK.basic,
+  {id = "basic", speed = 3, slots = 2, crusher = "140kW", smelter = "170kW", washer = "280kW", tint = MEK.basic,
     alloy = {"imf-infused-alloy", 2}, circuit = {"imf-basic-control-circuit", 2}},
-  {id = "advanced", speed = 5, slots = 3, crusher = "200kW", smelter = "250kW", tint = MEK.advanced,
+  {id = "advanced", speed = 5, slots = 3, crusher = "200kW", smelter = "250kW", washer = "400kW", tint = MEK.advanced,
     alloy = {"imf-infused-alloy", 4}, circuit = {"imf-advanced-control-circuit", 2}},
-  {id = "elite", speed = 7, slots = 4, crusher = "260kW", smelter = "320kW", tint = MEK.elite,
+  {id = "elite", speed = 7, slots = 4, crusher = "260kW", smelter = "320kW", washer = "520kW", tint = MEK.elite,
     alloy = {"imf-reinforced-alloy", 4}, circuit = {"imf-elite-control-circuit", 2}},
-  {id = "ultimate", speed = 9, slots = 6, crusher = "380kW", smelter = "460kW", tint = MEK.ultimate,
+  {id = "ultimate", speed = 9, slots = 6, crusher = "380kW", smelter = "460kW", washer = "760kW", tint = MEK.ultimate,
     alloy = {"imf-atomic-alloy", 4}, circuit = {"imf-ultimate-control-circuit", 2}}
 }
 
 local kinds =
 {
-  {id = "crusher", start = "imf-macerator", group = "imf-macerator", rendered = "crusher",
+  {id = "crusher", type = "furnace", start = "imf-macerator", group = "imf-macerator", rendered = "crusher", subgroup = "imf-crushers",
     effects = {"consumption", "speed", "productivity", "pollution", "quality"}},
-  {id = "smelter", start = "imf-electric-furnace", group = "furnace", rendered = "smelter"}
+  {id = "smelter", type = "furnace", start = "imf-electric-furnace", group = "furnace", rendered = "smelter", subgroup = "imf-smelters"},
+  {id = "washer", type = "assembling-machine", start = "imf-ore-washer", group = "imf-ore-washer", rendered = "washer", subgroup = "imf-washers"}
 }
 
 for _, kind in ipairs(kinds) do
   local previous = kind.start
-  data.raw.furnace[kind.start].fast_replaceable_group = kind.group
+  data.raw[kind.type][kind.start].fast_replaceable_group = kind.group
   for index, tier in ipairs(tiers) do
     local name = "imf-" .. tier.id .. "-" .. kind.id
     local icons = lib.rendered_icons(kind.rendered, lib.material.mek, tier.tint)
-    local e = lib.derive("furnace", kind.start, name, icons)
+    local e = lib.derive(kind.type, kind.start, name, icons)
     e.crafting_speed = tier.speed
     e.energy_usage = tier[kind.id]
     e.module_slots = tier.slots
@@ -198,7 +200,7 @@ for _, kind in ipairs(kinds) do
     e.max_health = 300 + index * 50
     lib.restyle(e.graphics_set, lib.material.mek, tier.tint)
     new[#new + 1] = e
-    new[#new + 1] = machine_item(name, kind.id .. "-" .. index, icons)
+    new[#new + 1] = machine_item(name, kind.subgroup, "t" .. index, icons)
     new[#new + 1] = recipe(name, nil, 3,
       {i(previous, 1), i(tier.alloy[1], tier.alloy[2]), i(tier.circuit[1], tier.circuit[2])}, {i(name, 1)})
     previous = name
@@ -212,7 +214,7 @@ for _, kind in ipairs(kinds) do
   local previous = kind.start
   for _, tier in ipairs(tiers) do
     local name = "imf-" .. tier.id .. "-" .. kind.id
-    data.raw.furnace[previous].next_upgrade = name
+    data.raw[kind.type][previous].next_upgrade = name
     previous = name
   end
 end
@@ -239,7 +241,8 @@ data:extend({
     type = "technology",
     name = "imf-factories-1",
     icons = tech_icon("automation-2", tiers[1].tint),
-    effects = unlock("imf-metallurgic-infuser", "imf-infused-alloy", "imf-basic-control-circuit", "imf-basic-crusher", "imf-basic-smelter"),
+    effects = unlock("imf-metallurgic-infuser", "imf-infused-alloy", "imf-basic-control-circuit", "imf-basic-crusher", "imf-basic-smelter",
+      "imf-basic-washer"),
     prerequisites = {"imf-electric-smelting", "logistic-science-pack"},
     unit = {count = 75, ingredients = rg, time = 15}
   },
@@ -247,7 +250,8 @@ data:extend({
     type = "technology",
     name = "imf-factories-2",
     icons = tech_icon("automation-2", tiers[2].tint),
-    effects = unlock("imf-advanced-control-circuit", "imf-advanced-crusher", "imf-advanced-smelter"),
+    effects = unlock("imf-advanced-control-circuit", "imf-advanced-crusher", "imf-advanced-smelter",
+      "imf-advanced-washer"),
     prerequisites = {"imf-factories-1", "advanced-circuit"},
     unit = {count = 150, ingredients = rg, time = 30}
   },
@@ -255,7 +259,8 @@ data:extend({
     type = "technology",
     name = "imf-factories-3",
     icons = tech_icon("automation-3", tiers[3].tint),
-    effects = unlock("imf-reinforced-alloy", "imf-elite-control-circuit", "imf-elite-crusher", "imf-elite-smelter"),
+    effects = unlock("imf-reinforced-alloy", "imf-elite-control-circuit", "imf-elite-crusher", "imf-elite-smelter",
+      "imf-elite-washer"),
     prerequisites = {"imf-factories-2", "plastics", "chemical-science-pack"},
     unit = {count = 200, ingredients = rgb, time = 30}
   },
@@ -263,7 +268,8 @@ data:extend({
     type = "technology",
     name = "imf-factories-4",
     icons = tech_icon("automation-3", tiers[4].tint),
-    effects = unlock("imf-obsidian", "imf-atomic-alloy", "imf-ultimate-control-circuit", "imf-ultimate-crusher", "imf-ultimate-smelter"),
+    effects = unlock("imf-obsidian", "imf-atomic-alloy", "imf-ultimate-control-circuit", "imf-ultimate-crusher", "imf-ultimate-smelter",
+      "imf-ultimate-washer"),
     prerequisites = {"imf-factories-3", "processing-unit", "imf-ore-washing", "imf-geothermal-power"},
     unit = {count = 400, ingredients = rgb, time = 45}
   },

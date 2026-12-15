@@ -30,14 +30,14 @@ data:extend({
   recipe("imf-coal-dust", "imf-macerating", 2, {i("coal", 1)}, {i("imf-coal-dust", 1)}),
   recipe("imf-sand", "imf-macerating", 2, {i("stone", 1)}, {i("imf-sand", 2)}),
   recipe("imf-iron-dust-from-clump", "imf-macerating", 1, {i("imf-iron-clump", 1)}, {i("imf-iron-dust", 1)},
-    {allow_productivity = true, order = "b[dust]-a[iron]-b"}),
+    {allow_productivity = true, order = "b[clump]-b"}),
   recipe("imf-copper-dust-from-clump", "imf-macerating", 1, {i("imf-copper-clump", 1)}, {i("imf-copper-dust", 1)},
-    {allow_productivity = true, order = "b[dust]-b[copper]-b"}),
+    {allow_productivity = true, order = "b[clump]-b"}),
 
   recipe("imf-iron-plate-from-dust", "smelting", 3.2, {i("imf-iron-dust", 1)}, {i("iron-plate", 1)},
-    {allow_productivity = true, subgroup = "imf-materials", order = "e[smelt]-a[iron]"}),
+    {allow_productivity = true, subgroup = "imf-ore-iron", order = "a[dust]-b"}),
   recipe("imf-copper-plate-from-dust", "smelting", 3.2, {i("imf-copper-dust", 1)}, {i("copper-plate", 1)},
-    {allow_productivity = true, subgroup = "imf-materials", order = "e[smelt]-b[copper]"}),
+    {allow_productivity = true, subgroup = "imf-ore-copper", order = "a[dust]-b"}),
   recipe("imf-glass", "smelting", 3.2, {i("imf-sand", 2)}, {i("imf-glass", 1)}),
 
   recipe("imf-iron-clump", "imf-washing", 2, {i("iron-ore", 1), f("water", 20)}, {i("imf-iron-clump", 3)}, {allow_productivity = true}),

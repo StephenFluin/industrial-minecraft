@@ -84,7 +84,7 @@ do
     name = "imf-essence-farm",
     icons = icons,
     subgroup = "imf-machines",
-    order = "e[essence-farm]",
+    order = "b[essence-farm]",
     place_result = "imf-essence-farm",
     stack_size = 50
   }

@@ -70,7 +70,7 @@ end
 component("imf-dielectric-paste", "a", {i("imf-coal-dust", 2), i("imf-sand", 1)}, 2)
 component("imf-dielectric-rod", "b", {i("imf-dielectric-paste", 2), i("iron-plate", 1)})
 component("imf-dielectric-casing", "c", {i("imf-machine-casing", 1), i("imf-dielectric-paste", 2)})
-component("imf-basic-capacitor", "d", {i("imf-dielectric-paste", 1), i("copper-cable", 2), i("iron-plate", 1)})
+component("imf-basic-capacitor", "t0", {i("imf-dielectric-paste", 1), i("copper-cable", 2), i("iron-plate", 1)})
 component("imf-photoelectric-pane", "e", {i("imf-glass", 2), i("imf-dielectric-paste", 1), i("imf-copper-dust", 1)})
 component("imf-thermoelectric-plate", "f", {i("copper-plate", 2), i("imf-dielectric-paste", 1), i("imf-glass", 1)})
 
@@ -103,7 +103,7 @@ do
   e.graphics_set = lib.rendered_set("energizing-orb", nil, tint, true)
   e.icon_draw_specification = {shift = {0, -0.9}, scale = 0.8}
   new[#new + 1] = e
-  new[#new + 1] = machine_item("imf-energizing-orb", "imf-powah-cells", "a[orb]", icons, 10)
+  new[#new + 1] = machine_item("imf-energizing-orb", "imf-powah-rods", "a[orb]", icons, 10)
   new[#new + 1] = recipe("imf-energizing-orb", nil, 5,
     {i("imf-dielectric-casing", 4), i("imf-glass", 10), i("steel-plate", 10), i("imf-basic-capacitor", 4)})
 end
@@ -325,7 +325,7 @@ do
     animation = picture,
     idle_animation = idle
   }
-  new[#new + 1] = machine_item("imf-reactor", "imf-powah-cells", "z[reactor]", icons, 5)
+  new[#new + 1] = machine_item("imf-reactor", "imf-power", "b[reactor]", icons, 5)
   new[#new + 1] = recipe("imf-reactor", nil, 15,
     {i("imf-spirited-crystal", 20), i("steel-plate", 100), i("concrete", 100), i("advanced-circuit", 50), i("imf-machine-casing", 10)})
 end

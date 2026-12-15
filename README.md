@@ -23,7 +23,7 @@ The burner mining drill is gone. The vanilla electric mining drill, steam power 
 
 ## Mid and late game tiers
 
-**Mekanism-style factories.** Macerators and electric furnaces upgrade in place through four tiers, coloured like
+**Mekanism-style factories.** Macerators, electric furnaces and ore washers upgrade in place through four tiers, coloured like
 Mekanism's. Each is crafted from the tier below plus an alloy and two control circuits of its tier. Alloys and control
 circuits are made in the **Metallurgic infuser**.
 
