@@ -194,6 +194,9 @@ do
     picture = util.empty_sprite()
   }
   new[#new + 1] = {type = "custom-input", name = "imf-open-controller", key_sequence = "", linked_game_control = "open-gui"}
+  -- ctrl+click and ctrl+right-click on an importer or exporter fit and take out its speed upgrades
+  new[#new + 1] = {type = "custom-input", name = "imf-port-fast-insert", key_sequence = "", linked_game_control = "fast-entity-transfer"}
+  new[#new + 1] = {type = "custom-input", name = "imf-port-fast-take", key_sequence = "", linked_game_control = "fast-entity-split"}
 
   -- Range upgrade: a card that goes in the controller's slots.
   new[#new + 1] =

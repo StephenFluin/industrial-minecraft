@@ -288,7 +288,7 @@ local function on_built(event)
     for _, orb in pairs(storage.orbs) do orb.next_scan = 0 end
   else
     for _, module in ipairs(modules) do
-      if module.on_built(entity) then break end
+      if module.on_built(entity, event.tags) then break end
     end
   end
 end
@@ -380,7 +380,14 @@ script.on_event(defines.events.on_gui_elem_changed, function(event)
   storage_network.on_gui_elem_changed(game.get_player(event.player_index), event.element)
 end)
 script.on_event(defines.events.on_entity_settings_pasted, function(event)
-  storage_network.on_settings_pasted(event.source, event.destination)
+  storage_network.on_settings_pasted(event.source, event.destination, game.get_player(event.player_index))
+end)
+script.on_event(defines.events.on_player_setup_blueprint, storage_network.on_player_setup_blueprint)
+script.on_event("imf-port-fast-insert", function(event)
+  storage_network.on_fast_insert(game.get_player(event.player_index))
+end)
+script.on_event("imf-port-fast-take", function(event)
+  storage_network.on_fast_take(game.get_player(event.player_index))
 end)
 
 script.on_event(defines.events.on_runtime_mod_setting_changed, function(event)

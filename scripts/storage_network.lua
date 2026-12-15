@@ -66,6 +66,7 @@ function M.setup()
   storage.rs.logistic = storage.rs.logistic or {}
   storage.rs.logistic_online = storage.rs.logistic_online or {}
   storage.rs.port_speed = storage.rs.port_speed or {}
+  storage.rs.port_speed_want = storage.rs.port_speed_want or {}
   storage.rs.all_drives = storage.rs.all_drives or {}
   storage.rs.monitors = storage.rs.monitors or {}
   storage.rs.unmet = storage.rs.unmet or {}
@@ -79,6 +80,7 @@ function M.reset()
   storage.rs = {controllers = {}, interfaces = {}, ports = {}, vaults = vaults, drives = {}, extra_filters = extra_filters,
     logistic = {}, logistic_online = {}, all_drives = {}, monitors = {}, unmet = {}, monitor_online = {},
     port_speed = storage.rs and storage.rs.port_speed or {},
+    port_speed_want = storage.rs and storage.rs.port_speed_want or {},
     vault_keys = storage.rs and storage.rs.vault_keys or {}, store_users = storage.rs and storage.rs.store_users or {},
     capacity = storage.rs and storage.rs.capacity or {}, slots = storage.rs and storage.rs.slots or {}}
 end
@@ -445,6 +447,27 @@ local function run_logistic(chest, network, demands)
   end
 end
 
+-- A port built from a blueprint, or pasted onto, takes the speed upgrades it asks for out of its
+-- network's store. Returns how many it is still waiting for.
+local function fit_wanted_speed(port, network)
+  local unit = port.unit_number
+  local want = storage.rs.port_speed_want[unit]
+  if not want then return 0 end
+  local cards = storage.rs.port_speed[unit] or 0
+  if cards < want then
+    local taken = network.remove{name = SPEED_UPGRADE, count = want - cards}
+    if taken > 0 then
+      cards = cards + taken
+      storage.rs.port_speed[unit] = cards
+    end
+  end
+  if cards >= want then
+    storage.rs.port_speed_want[unit] = nil
+    return 0
+  end
+  return want - cards
+end
+
 -- Returns true when something it wanted to take did not fit in the network.
 local function run_importer(port, target, network)
   local source = target.get_output_inventory()
@@ -761,10 +784,14 @@ local function show_filters(player, port)
     rate.style.top_margin = 4
   end
   local cards = storage.rs.port_speed[port.unit_number] or 0
+  local want = storage.rs.port_speed_want[port.unit_number] or 0
   for index = 1, MAX_SPEED_UPGRADES do
     local button = frame.inner.speed["imf_speed_" .. index]
-    button.sprite = index <= cards and ("item/" .. SPEED_UPGRADE) or nil
-    button.tooltip = index <= cards and {"imf.rs-speed-take"} or {"imf.rs-speed-put"}
+    -- a slot a blueprint or paste asked for, still waiting on the network, is shown in yellow
+    local waiting = index > cards and index <= want
+    button.sprite = (index <= cards or waiting) and ("item/" .. SPEED_UPGRADE) or nil
+    button.style = waiting and "yellow_slot_button" or "slot_button"
+    button.tooltip = index <= cards and {"imf.rs-speed-take"} or (waiting and {"imf.rs-speed-waiting"} or {"imf.rs-speed-put"})
   end
   frame.inner.rate.caption = {"imf.rs-speed-rate", PORT_ITEMS * 2 * 2 ^ cards, shared.rs.port_kw * (2 ^ cards - 1)}
   local chosen = storage.rs.extra_filters[port.unit_number] or {}
@@ -919,6 +946,7 @@ function M.on_removed(entity, buffer)
     -- its speed upgrades go with it
     local count = storage.rs.port_speed[entity.unit_number] or 0
     storage.rs.port_speed[entity.unit_number] = nil
+    storage.rs.port_speed_want[entity.unit_number] = nil
     storage.rs.extra_filters[entity.unit_number] = nil
     if count > 0 then
       local left = count - (buffer and buffer.insert{name = SPEED_UPGRADE, count = count} or 0)
@@ -978,7 +1006,101 @@ function M.on_gui_click(player, event)
     cards = cards - 1
   end
   storage.rs.port_speed[port.unit_number] = cards > 0 and cards or nil
+  storage.rs.port_speed_want[port.unit_number] = nil   -- fitted by hand: stop asking the network
   show_filters(player, port)
+end
+
+local function is_port(entity) return entity and entity.valid and (entity.name == IMPORTER or entity.name == EXPORTER) end
+
+-- How many speed upgrades a port should have: what a blueprint or paste asked for, else what it has.
+local function speed_target(port)
+  return storage.rs.port_speed_want[port.unit_number] or storage.rs.port_speed[port.unit_number] or 0
+end
+
+-- Ask for `count` speed upgrades in a port. Any it has beyond that go to `player`'s inventory, or
+-- are spilled; any it lacks it takes from its network's store as they turn up.
+local function want_speed(port, count, player)
+  count = math.max(0, math.min(MAX_SPEED_UPGRADES, count or 0))
+  local unit = port.unit_number
+  local cards = storage.rs.port_speed[unit] or 0
+  if cards > count then
+    local extra = cards - count
+    local main = player and player.get_main_inventory()
+    local left = extra - (main and main.insert{name = SPEED_UPGRADE, count = extra} or 0)
+    if left > 0 then port.surface.spill_item_stack{position = port.position, stack = {name = SPEED_UPGRADE, count = left}} end
+    cards = count
+    storage.rs.port_speed[unit] = cards > 0 and cards or nil
+  end
+  storage.rs.port_speed_want[unit] = count > cards and count or nil
+end
+
+-- ctrl+click on a port fits speed upgrades: from the hand if it holds them, else from the inventory.
+function M.on_fast_insert(player)
+  local port = player.selected
+  if not (is_port(port) and port.force == player.force and player.can_reach_entity(port)) then return end
+  local unit = port.unit_number
+  local cards = storage.rs.port_speed[unit] or 0
+  local room = MAX_SPEED_UPGRADES - cards
+  local cursor = player.cursor_stack
+  local from_hand = cursor and cursor.valid_for_read and cursor.name == SPEED_UPGRADE
+  if cursor and cursor.valid_for_read and not from_hand then return end   -- holding something else: the game's own ctrl+click
+  local main = player.get_main_inventory()
+  local have = from_hand and cursor.count or (main and main.get_item_count(SPEED_UPGRADE) or 0)
+  if room <= 0 then
+    player.create_local_flying_text{text = {"imf.rs-speed-full"}, create_at_cursor = true}
+    return
+  end
+  if have == 0 then return end
+  local moved = math.min(room, have)
+  if from_hand then cursor.count = cursor.count - moved else main.remove{name = SPEED_UPGRADE, count = moved} end
+  cards = cards + moved
+  storage.rs.port_speed[unit] = cards
+  storage.rs.port_speed_want[unit] = nil
+  player.create_local_flying_text{text = {"imf.rs-speed-count", cards, MAX_SPEED_UPGRADES}, create_at_cursor = true}
+  if player.opened == port then show_filters(player, port) end
+end
+
+-- ctrl+right-click on a port takes all its speed upgrades back into the inventory.
+function M.on_fast_take(player)
+  local port = player.selected
+  if not (is_port(port) and port.force == player.force and player.can_reach_entity(port)) then return end
+  local unit = port.unit_number
+  local cards = storage.rs.port_speed[unit] or 0
+  storage.rs.port_speed_want[unit] = nil
+  if cards == 0 then return end
+  local main = player.get_main_inventory()
+  local moved = main and main.insert{name = SPEED_UPGRADE, count = cards} or 0
+  if moved == 0 then
+    player.create_local_flying_text{text = {"imf.rs-speed-no-room"}, create_at_cursor = true}
+    return
+  end
+  cards = cards - moved
+  storage.rs.port_speed[unit] = cards > 0 and cards or nil
+  player.create_local_flying_text{text = {"imf.rs-speed-count", cards, MAX_SPEED_UPGRADES}, create_at_cursor = true}
+  if player.opened == port then show_filters(player, port) end
+end
+
+-- Blueprints and copies keep each port's speed upgrades as a tag, so a port built from one asks
+-- its network for them.
+function M.on_player_setup_blueprint(event)
+  local player = event.player_index and game.get_player(event.player_index)
+  local blueprint = event.record
+  if not (blueprint and blueprint.valid) then
+    blueprint = event.stack
+    if not (blueprint and blueprint.valid_for_read and blueprint.is_blueprint) then
+      blueprint = player and player.blueprint_to_setup
+      if not (blueprint and blueprint.valid_for_read) then blueprint = player and player.cursor_stack end
+    end
+    if not (blueprint and blueprint.valid_for_read and blueprint.is_blueprint) then return end
+  end
+  local ok, mapping = pcall(function() return event.mapping.get() end)
+  if not ok or not mapping then return end
+  for index, entity in pairs(mapping) do
+    if is_port(entity) then
+      local count = speed_target(entity)
+      if count > 0 then blueprint.set_blueprint_entity_tag(index, "imf_speed", count) end
+    end
+  end
 end
 
 function M.on_gui_elem_changed(player, element)
@@ -998,8 +1120,7 @@ function M.set_extra_filters(port, names)
 end
 
 -- Shift-click copy and paste carries the extra filters too.
-function M.on_settings_pasted(source, destination)
-  local function is_port(entity) return entity.name == IMPORTER or entity.name == EXPORTER end
+function M.on_settings_pasted(source, destination, player)
   if not is_port(destination) then return end
   -- From a crafting machine: an exporter is set to the recipe's ingredients, an importer to its products.
   local kind = source.type
@@ -1035,6 +1156,9 @@ function M.on_settings_pasted(source, destination)
   if not is_port(source) then return end
   local chosen = storage.rs.extra_filters[source.unit_number]
   storage.rs.extra_filters[destination.unit_number] = chosen and table.deepcopy(chosen) or nil
+  -- and the speed upgrades: the destination takes what it lacks from its network, and gives back any extra
+  want_speed(destination, speed_target(source), player)
+  if player and player.opened == destination then show_filters(player, destination) end
 end
 
 -- For the interface window: the network's inventory as seen from an interface, with its
@@ -1053,7 +1177,7 @@ end
 -- Put a stack into the network; returns how many went in.
 function M.store(inventory, stack) return store(inventory, stack) end
 
-function M.on_built(entity)
+function M.on_built(entity, tags)
   if entity.name == CONTROLLER then
     storage.rs.controllers[entity.unit_number] = entity
     upgrade_slots(entity)
@@ -1062,6 +1186,7 @@ function M.on_built(entity)
     park(entity)
   elseif entity.name == IMPORTER or entity.name == EXPORTER then
     storage.rs.ports[entity.unit_number] = entity
+    if tags and tags.imf_speed then want_speed(entity, tags.imf_speed) end
   elseif entity.name == LOGISTIC then
     storage.rs.logistic[entity.unit_number] = entity
   elseif entity.name == DRIVE then
@@ -1346,6 +1471,7 @@ function M.update()
     if not port.valid then
       rs.ports[unit_number] = nil
       rs.extra_filters[unit_number] = nil
+      rs.port_speed_want[unit_number] = nil
     elseif port.energy <= 0 then
       status(port, RED, "imf.rs-port-no-power")
     elseif not online[unit_number] then
@@ -1355,6 +1481,14 @@ function M.update()
     else
       local network = device_store(port)
       local target = find_target(port)
+      local short = network and fit_wanted_speed(port, network) or 0
+      local function working()
+        if short > 0 then
+          status(port, YELLOW, "imf.rs-port-wants-speed", short)
+        else
+          status(port, GREEN, "imf.rs-port-working", target.localised_name)
+        end
+      end
       if not target then
         status(port, YELLOW, "imf.rs-port-no-target")
       elseif not network or capacity_of(network) == 0 then
@@ -1364,7 +1498,7 @@ function M.update()
         if run_importer(port, target, network) then
           status(port, RED, "imf.rs-port-full")
         else
-          status(port, GREEN, "imf.rs-port-working", target.localised_name)
+          working()
         end
       else
         local allowed, has_filter, list, blacklist = read_filters(port)
@@ -1372,7 +1506,7 @@ function M.update()
           status(port, YELLOW, "imf.rs-port-no-filter")
         else
           jobs[#jobs + 1] = {port = port, target = target, network = network, allowed = allowed, list = list, blacklist = blacklist}
-          status(port, GREEN, "imf.rs-port-working", target.localised_name)
+          working()
         end
       end
     end

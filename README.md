@@ -100,8 +100,11 @@ the vanilla reactor's neighbour bonus.
    is short of.
 
 To move more, fit **Storage speed upgrades**: open an importer or exporter and click one of its four speed slots
-with the card in hand. Each card doubles what it moves, from 24 items a second up to 384, and adds to the controller's
-power draw.
+with the card in hand, or ctrl+click the importer or exporter to fit as many as it has room for (from your hand, or from
+your inventory when your hand is empty); ctrl+right-click takes them all back out. Each card doubles what it moves, from
+24 items a second up to 384, and adds to the controller's power draw. Blueprints, copy and paste, and shift-click
+settings paste carry the number of cards: a port built or pasted onto takes the cards it lacks from its own network's
+store, showing "waiting for speed upgrades" until there are enough, and a paste with fewer cards gives the extra back.
 
 When several exporters want the same item and there is not enough, it is split evenly between them.
 
