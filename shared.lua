@@ -6,9 +6,7 @@ return
     range = 40,        -- tiles (square) around a controller
     range_per_upgrade = 16,   -- extra tiles per range upgrade in a disk drive within the base range
     max_range_upgrades = 4,
-    slot_step = 16,    -- 0.11 and 0.12 stores came in steps of this many slots; kept so old saves load
     vault_slots = 1000, -- kinds of item the store can hold (each slot holds any amount of one item)
-    max_slots = 480,   -- size of the old slot-based stores
     base_kw = 100,     -- controller idle draw
     interface_kw = 20, -- per connected interface
     planetary_kw = 20, -- a controller holding a planetary link

@@ -14,13 +14,12 @@ local M = {}
 
 local CONTROLLER = "imf-storage-controller"
 local INTERFACE = "imf-storage-terminal"
-local LEGACY_INTERFACE = "imf-storage-interface"   -- the linked chest used up to 0.10
 local RANGE = shared.rs.range
 local RANGE_UPGRADE = "imf-range-upgrade"
 local PLANETARY_LINK = "imf-planetary-link"
 local QUANTUM_LINK = "imf-quantum-link"
-local PLANETARY_SLOT = shared.rs.max_range_upgrades + 1   -- the controller's slot for a planetary link
-local QUANTUM_SLOT = shared.rs.max_range_upgrades + 2     -- and for a quantum link
+local LINK_SLOT = shared.rs.max_range_upgrades + 1   -- the controller's slot for a planetary or quantum link
+local LINKS = {[PLANETARY_LINK] = "planet", [QUANTUM_LINK] = "quantum"}
 local QUANTUM_SURFACE = "imf-quantum-storage"   -- a hidden surface that holds the shared store
 local MAX_RANGE = RANGE + shared.rs.range_per_upgrade * shared.rs.max_range_upgrades
 local VAULT = "imf-storage-vault"
@@ -51,7 +50,7 @@ local FACING =
 }
 local RED, YELLOW, GREEN = defines.entity_status_diode.red, defines.entity_status_diode.yellow, defines.entity_status_diode.green
 
-M.names = {CONTROLLER, INTERFACE, LEGACY_INTERFACE, IMPORTER, EXPORTER, LOGISTIC, DRIVE, MONITOR}
+M.names = {CONTROLLER, INTERFACE, IMPORTER, EXPORTER, LOGISTIC, DRIVE, MONITOR}
 M.interval = 30
 
 function M.setup()
@@ -80,14 +79,13 @@ function M.reset()
   storage.rs = {controllers = {}, interfaces = {}, ports = {}, vaults = vaults, drives = {}, extra_filters = extra_filters,
     logistic = {}, logistic_online = {}, all_drives = {}, monitors = {}, unmet = {}, monitor_online = {},
     port_speed = storage.rs and storage.rs.port_speed or {},
-    slots_version = storage.rs and storage.rs.slots_version, vault_keys = storage.rs and storage.rs.vault_keys or {},
+    vault_keys = storage.rs and storage.rs.vault_keys or {}, store_users = storage.rs and storage.rs.store_users or {},
     capacity = storage.rs and storage.rs.capacity or {}, slots = storage.rs and storage.rs.slots or {}}
 end
 
 -- Stores are named by key. A controller on its own keeps a store of its own, reached only by the
 -- devices in its range ("controller:<unit number>"). A planetary link joins it to the store its
--- planet's other planetary-linked controllers share ("<surface index>:<force index>", the key every
--- network had up to 0.17). A quantum link joins it to the one store shared by every quantum-linked
+-- planet's other planetary-linked controllers share ("<surface index>:<force index>"). A quantum link joins it to the one store shared by every quantum-linked
 -- controller of its force, on any planet or platform ("quantum:<force index>").
 local function planet_key(surface, force) return surface.index .. ":" .. force.index end
 local function own_key(controller) return "controller:" .. controller.unit_number end
@@ -146,18 +144,12 @@ local function fit_vault(key, surface, force, capacity, position)
     storage.rs.capacity[key] = nil
     return nil
   end
-  if not vault or vault.name ~= VAULT then
+  if not vault then
     local home = surface
     if key:find("^quantum:") then home, position = quantum_surface(), {0, 0} end
-    local new = home.create_entity{name = VAULT, position = vault and vault.position or position, force = force}
-    new.destructible = false
-    local target = new.get_inventory(defines.inventory.chest)
-    if vault then
-      -- a store from 0.11 or 0.12, which had ordinary slots
-      pour(inventory, target)
-      vault.destroy()
-    end
-    vault, inventory = new, target
+    vault = home.create_entity{name = VAULT, position = position, force = force}
+    vault.destructible = false
+    inventory = vault.get_inventory(defines.inventory.chest)
     storage.rs.vaults[key] = vault
   end
   storage.rs.vault_keys = storage.rs.vault_keys or {}
@@ -633,24 +625,38 @@ local function upgrade_slots(controller)
   slots = controller.surface.create_entity{name = SLOTS, position = controller.position, force = controller.force}
   slots.destructible = false
   local inventory = slots.get_inventory(defines.inventory.chest)
-  for index = 1, #inventory do
-    inventory.set_filter(index, index == PLANETARY_SLOT and PLANETARY_LINK or index == QUANTUM_SLOT and QUANTUM_LINK or RANGE_UPGRADE)
-  end
-  storage.rs.slots_version = storage.rs.slots_version or 2
+  for index = 1, shared.rs.max_range_upgrades do inventory.set_filter(index, RANGE_UPGRADE) end
   storage.rs.slots[controller.unit_number] = slots
-  -- 0.11.0 kept the upgrades in disk drives near the controller: bring those over
-  local pos = controller.position
-  for _, drive in pairs(controller.surface.find_entities_filtered{
-    name = DRIVE, force = controller.force, area = {{pos.x - RANGE, pos.y - RANGE}, {pos.x + RANGE, pos.y + RANGE}}
-  }) do
-    local from = drive.get_inventory(defines.inventory.chest)
-    local count = from.get_item_count(RANGE_UPGRADE)
-    if count > 0 then
-      local moved = inventory.insert{name = RANGE_UPGRADE, count = count}
-      if moved > 0 then from.remove{name = RANGE_UPGRADE, count = moved} end
+  return slots
+end
+
+-- Hand a stack that does not belong in a device back to whoever has it open, else drop it beside
+-- the device.
+local function hand_back(stack, device, note)
+  for _, player in pairs(game.connected_players) do
+    if stack.valid_for_read and player.opened_gui_type == defines.gui_type.entity and player.opened == device then
+      local moved = player.insert(stack)
+      if moved > 0 then
+        player.create_local_flying_text{text = {note}, position = device.position}
+        if moved >= stack.count then stack.clear() else stack.count = stack.count - moved end
+      end
     end
   end
-  return slots
+  if stack.valid_for_read then
+    device.surface.spill_item_stack{position = device.position, stack = stack, enable_looted = true, force = device.force}
+    stack.clear()
+  end
+end
+
+-- The link a controller holds: "planet", "quantum" or nil. The link slot takes either kind of
+-- link and nothing else.
+local function link_of(controller)
+  local slots = upgrade_slots(controller)
+  local inventory = slots.get_inventory(defines.inventory.chest)
+  if inventory.get_filter(LINK_SLOT) then inventory.set_filter(LINK_SLOT, nil) end
+  local stack = inventory[LINK_SLOT]
+  if stack.valid_for_read and not LINKS[stack.name] then hand_back(stack, slots, "imf.rs-only-links") end
+  return stack.valid_for_read and LINKS[stack.name] or nil
 end
 
 -- A controller reaches further for each range upgrade in its slots.
@@ -841,8 +847,8 @@ local function show_controller_note(player, slots)
   local info = controller and controller.valid and storage.rs.controller_info and storage.rs.controller_info[controller.unit_number]
   local inventory = slots.get_inventory(defines.inventory.chest)
   local upgrades = math.min(inventory.get_item_count(RANGE_UPGRADE), shared.rs.max_range_upgrades)
-  local planetary = inventory.get_item_count(PLANETARY_LINK) > 0
-  local quantum = inventory.get_item_count(QUANTUM_LINK) > 0
+  local link = inventory[LINK_SLOT].valid_for_read and LINKS[inventory[LINK_SLOT].name]
+  local planetary, quantum = link == "planet", link == "quantum"
 
   -- headline and store
   local powered = info and info.powered
@@ -889,7 +895,7 @@ local function show_controller_note(player, slots)
   row(RANGE_UPGRADE, {"imf.rs-ctl-range", upgrades, shared.rs.max_range_upgrades},
     {"imf.rs-ctl-range-detail", range, shared.rs.range_per_upgrade}, upgrades > 0)
   row(PLANETARY_LINK, {"item-name." .. PLANETARY_LINK},
-    {planetary and (quantum and "imf.rs-ctl-planet-overridden" or "imf.rs-ctl-planet-on") or "imf.rs-ctl-planet-off"}, planetary)
+    {planetary and "imf.rs-ctl-planet-on" or "imf.rs-ctl-planet-off"}, planetary)
   row(QUANTUM_LINK, {"item-name." .. QUANTUM_LINK}, {quantum and "imf.rs-ctl-quantum-on" or "imf.rs-ctl-quantum-off"}, quantum)
 
   inner.rule2.visible = powered or false
@@ -1031,63 +1037,6 @@ function M.on_settings_pasted(source, destination)
   storage.rs.extra_filters[destination.unit_number] = chosen and table.deepcopy(chosen) or nil
 end
 
--- 0.11: swap every old linked-chest interface for a terminal, and move what the surface's shared
--- linked inventory held into the new store.
-local function convert(old)
-  local surface = old.surface
-  do
-    do
-      local force, position = old.force, old.position
-      local linked = force.get_linked_inventory(LEGACY_INTERFACE, surface.index)
-      if linked and not linked.is_empty() then
-        local target = fit_vault(planet_key(surface, force), surface, force, used_items(linked), position).get_inventory(defines.inventory.chest)
-        target.set_bar()
-        pour(linked, target)
-      end
-      -- keep circuit wires
-      local wires = {}
-      for id, connector in pairs(old.get_wire_connectors(false)) do
-        for _, connection in pairs(connector.connections) do wires[#wires + 1] = {id, connection.target} end
-      end
-      old.destroy()
-      local new = surface.create_entity{name = INTERFACE, position = position, force = force, raise_built = true}
-      if new then
-        for _, wire in pairs(wires) do
-          pcall(function() new.get_wire_connector(wire[1], true).connect_to(wire[2], false) end)
-        end
-      end
-    end
-  end
-end
-
-function M.migrate()
-  -- 0.13: stores from 0.11 and 0.12 had ordinary slots; move their items into the new kind
-  for key, vault in pairs(storage.rs.vaults) do
-    if vault.valid and vault.name ~= VAULT then
-      fit_vault(key, vault.surface, vault.force, used_items(vault.get_inventory(defines.inventory.chest)), vault.position)
-    elseif not vault.valid then
-      storage.rs.vaults[key] = nil
-    end
-  end
-  for _, surface in pairs(game.surfaces) do
-    for _, old in pairs(surface.find_entities_filtered{name = LEGACY_INTERFACE}) do convert(old) end
-  end
-  -- 0.18: the controller's slots gained one for a planetary link and one for a quantum link. Up to
-  -- 0.17 every network on a planet shared one store, as a planetary link does now, so controllers
-  -- already built get a planetary link and keep working as they did.
-  local give = (storage.rs.slots_version or 1) < 2
-  storage.rs.slots_version = 2
-  for unit_number, slots in pairs(storage.rs.slots) do
-    if slots.valid then
-      local inventory = slots.get_inventory(defines.inventory.chest)
-      inventory.set_filter(PLANETARY_SLOT, PLANETARY_LINK)
-      inventory.set_filter(QUANTUM_SLOT, QUANTUM_LINK)
-      local controller = storage.rs.controllers[unit_number]
-      if give and controller and controller.valid then inventory.insert{name = PLANETARY_LINK, count = 1} end
-    end
-  end
-end
-
 -- For the interface window: the network's inventory as seen from an interface, with its
 -- capacity and used slots. Nil when the interface is offline or the network has no store.
 function M.inventory(interface)
@@ -1111,8 +1060,6 @@ function M.on_built(entity)
   elseif entity.name == INTERFACE then
     storage.rs.interfaces[entity.unit_number] = entity
     park(entity)
-  elseif entity.name == LEGACY_INTERFACE then
-    convert(entity)   -- built from an old blueprint
   elseif entity.name == IMPORTER or entity.name == EXPORTER then
     storage.rs.ports[entity.unit_number] = entity
   elseif entity.name == LOGISTIC then
@@ -1141,19 +1088,18 @@ function M.update()
   local store_of = {}        -- device unit_number -> store key
   local infos = {}           -- controller unit_number -> what its panel shows
   local keys, links = {}, {} -- controller unit_number -> store key, and which link it holds
-  local planets_in_use = {}  -- planet store keys some powered controller uses
   local order = {}
   for unit_number in pairs(rs.controllers) do order[#order + 1] = unit_number end
   table.sort(order)
   for _, unit_number in ipairs(order) do
     local controller = rs.controllers[unit_number]
     if controller.valid then
-      local inventory = upgrade_slots(controller).get_inventory(defines.inventory.chest)
-      if inventory.get_item_count(QUANTUM_LINK) > 0 then
-        keys[unit_number], links[unit_number] = "quantum:" .. controller.force.index, "quantum"
-      elseif inventory.get_item_count(PLANETARY_LINK) > 0 then
-        keys[unit_number], links[unit_number] = planet_key(controller.surface, controller.force), "planet"
-        if controller.energy > 0 then planets_in_use[keys[unit_number]] = true end
+      local link = link_of(controller)
+      links[unit_number] = link
+      if link == "quantum" then
+        keys[unit_number] = "quantum:" .. controller.force.index
+      elseif link == "planet" then
+        keys[unit_number] = planet_key(controller.surface, controller.force)
       else
         keys[unit_number] = own_key(controller)
       end
@@ -1213,7 +1159,7 @@ function M.update()
         for _, interface in pairs(interfaces) do online[interface.unit_number] = true end
         for _, port in pairs(ports) do online[port.unit_number] = true end
         for _, monitor in pairs(monitors) do online[monitor.unit_number] = true end
-        if slots == 0 then
+        if slots == 0 and not link then
           controller.custom_status = {diode = YELLOW, label = {"imf.rs-no-disks"}}
         else
           controller.custom_status = {
@@ -1237,28 +1183,59 @@ function M.update()
   for key, network in pairs(networks) do
     vaults[key] = fit_vault(key, network.surface, network.force, network.slots, network.position)
   end
-  -- A controller that has just been linked brings what its own store held into the one it joins,
-  -- and the first quantum link on a planet whose planetary store no powered controller uses any
-  -- more brings that too. While the store it joins does not exist yet (no disks anywhere), the old
-  -- one waits, and is used again if the link is taken out.
-  local function merge(from, into)
-    local old, new = rs.vaults[from], vaults[into]
-    if from == into or not (old and old.valid and new and new.valid) then return end
-    pour(old.get_inventory(defines.inventory.chest), new.get_inventory(defines.inventory.chest))
-    if old.get_inventory(defines.inventory.chest).is_empty() then
-      old.destroy()
-      rs.vaults[from] = nil
-      rs.capacity[from] = nil
-    end
-  end
+  -- Items follow the links. A store that no controller uses any more (its own store once a
+  -- controller is linked, or a shared store once the last controller using it changes or loses its
+  -- link) moves into the store the last of its controllers uses now. A store whose controllers are
+  -- all gone is taken in by a powered controller on its surface (any surface, for the quantum
+  -- store). Until there is somewhere to move to, it waits.
+  local users = {}   -- store key -> controller unit_numbers using it
   for unit_number, key in pairs(keys) do
-    local controller = rs.controllers[unit_number]
-    if controller.valid and controller.energy > 0 then
-      merge(own_key(controller), key)
-      local planet = planet_key(controller.surface, controller.force)
-      if links[unit_number] == "quantum" and not planets_in_use[planet] then merge(planet, key) end
+    users[key] = users[key] or {}
+    users[key][#users[key] + 1] = unit_number
+  end
+  local previous = rs.store_users or {}
+  local idle = {}
+  for key in pairs(rs.vaults) do
+    if not users[key] then idle[#idle + 1] = key end
+  end
+  table.sort(idle)
+  for _, key in ipairs(idle) do
+    local vault = rs.vaults[key]
+    if not vault.valid then
+      rs.vaults[key] = nil
+    else
+      local into
+      for _, unit_number in ipairs(previous[key] or {}) do
+        if keys[unit_number] then
+          into = keys[unit_number]
+          break
+        end
+      end
+      if not into then
+        local quantum = key:find("^quantum:") ~= nil
+        for _, unit_number in ipairs(order) do
+          local controller = rs.controllers[unit_number]
+          if controller.valid and controller.energy > 0 and controller.force == vault.force
+            and (quantum or controller.surface == vault.surface) then
+            into = keys[unit_number]
+            break
+          end
+        end
+      end
+      local target = into and vaults[into]
+      if target and target.valid then
+        local from = vault.get_inventory(defines.inventory.chest)
+        pour(from, target.get_inventory(defines.inventory.chest))
+        if from.is_empty() then
+          vault.destroy()
+          rs.vaults[key] = nil
+          rs.capacity[key] = nil
+        end
+      end
+      if rs.vaults[key] then users[key] = previous[key] or {} end   -- remember who to follow
     end
   end
+  rs.store_users = users
 
   for unit_number, interface in pairs(rs.interfaces) do
     if not interface.valid then
@@ -1329,22 +1306,7 @@ function M.update()
       if not inventory.is_empty() then
         for index = 1, #inventory do
           local stack = inventory[index]
-          if stack.valid_for_read and not DISK_SLOTS[stack.name] then
-            -- back to whoever has the drive open, else onto the ground beside it
-            for _, player in pairs(game.connected_players) do
-              if stack.valid_for_read and player.opened_gui_type == defines.gui_type.entity and player.opened == drive then
-                local moved = player.insert(stack)
-                if moved > 0 then
-                  player.create_local_flying_text{text = {"imf.rs-only-disks"}, position = drive.position}
-                  if moved >= stack.count then stack.clear() else stack.count = stack.count - moved end
-                end
-              end
-            end
-            if stack.valid_for_read then
-              drive.surface.spill_item_stack{position = drive.position, stack = stack, enable_looted = true, force = drive.force}
-              stack.clear()
-            end
-          end
+          if stack.valid_for_read and not DISK_SLOTS[stack.name] then hand_back(stack, drive, "imf.rs-only-disks") end
         end
       end
     end

@@ -121,17 +121,24 @@ its disks provide and how full the network is.
 To reach further, open the controller and put **Storage range upgrades** in its first four slots. Each one extends
 that controller's range by 16 tiles, up to 104 tiles.
 
-On its own a controller keeps a store of its own, reached only by the devices in its range. Its last two slots take
-links that join it to a bigger store:
+On its own a controller keeps a store of its own, reached only by the devices in its range. Its fifth slot, the link
+slot, takes one link that joins it to a bigger store:
 
-- **Planetary link** (fifth slot): shares one store with every planetary-linked controller on the same planet. The
-  controller draws 20 kW more.
-- **Quantum link** (last slot): shares one store with every quantum-linked controller on any planet or space
-  platform. The controller draws 50 kW more.
+- **Planetary link**: shares one store with every planetary-linked controller on the same planet. The controller
+  draws 20 kW more.
+- **Quantum link**: shares one store with every quantum-linked controller on any planet or space platform. The
+  controller draws 50 kW more.
 
-Linked controllers pool their items and the room of all their disks. When a controller is linked, what its own store
-held moves into the store it joins. The first quantum link on a planet also brings in that planet's store, once no
-powered planetary-linked controller there still uses it. Both links are unlocked by Refined storage 1 for now.
+Linked controllers pool their items and the room of all their disks. Items follow the links:
+
+- A controller that joins a store brings its own store's items with it.
+- When the last controller using a store leaves it (takes its link out, or swaps planetary for quantum or back), the
+  store's items go with that controller into the store it uses now. While other controllers still use the store, the
+  items stay with them.
+- A store whose controllers have all been removed is taken in by a powered controller on the same surface (for the
+  quantum store, on any surface).
+
+Both links are unlocked by Refined storage 1 for now.
 
 | Disk | 1k | 4k | 16k | 64k | 256k | 1024k | 4096k | 16384k |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |

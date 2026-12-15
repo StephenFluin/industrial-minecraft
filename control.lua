@@ -399,7 +399,6 @@ end)
 
 script.on_configuration_changed(function()
   setup_storage()
-  storage_network.migrate()
   rescan()
   -- Unlock recipes that were added to technologies the player already has.
   for _, force in pairs(game.forces) do force.reset_technology_effects() end

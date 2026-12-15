@@ -111,17 +111,7 @@ end
 ---------------------------------------------------------------------------
 do
   local icons = lib.rendered_icons("interface", nil, RS_TINT)
-  -- Up to 0.10 the interface was a linked chest with a fixed 480 slots, the unusable ones barred in
-  -- red. That prototype stays, hidden, so old saves load; the script swaps each one for a terminal.
-  local legacy = lib.derive("linked-container", "linked-chest", "imf-storage-interface", icons)
-  legacy.hidden = true
-  legacy.hidden_in_factoriopedia = true
-  legacy.gui_mode = "none"
-  legacy.inventory_size = shared.rs.max_slots
-  legacy.inventory_type = "with_bar"
-  legacy.picture = lib.rendered("interface", nil, RS_TINT, true, true)
-  legacy.placeable_by = {item = "imf-storage-interface", count = 1}
-  new[#new + 1] = legacy
+  local legacy = data.raw["linked-container"]["linked-chest"]   -- size, sounds and health to copy
 
   -- The interface is a proxy onto the network's hidden store.
   local e = lib.derive("proxy-container", "proxy-container", "imf-storage-terminal", icons)
@@ -183,27 +173,6 @@ do
     picture = util.empty_sprite()
   }
 
-  -- The slot-based stores of 0.11 and 0.12, kept so those saves load and can be converted.
-  for size = shared.rs.slot_step, shared.rs.max_slots, shared.rs.slot_step do
-    new[#new + 1] =
-    {
-      type = "container",
-      name = "imf-storage-vault-" .. size,
-      localised_name = {"entity-name.imf-storage-terminal"},
-      icons = icons,
-      hidden = true,
-      hidden_in_factoriopedia = true,
-      flags = {"not-on-map", "placeable-off-grid", "not-blueprintable", "not-deconstructable", "not-flammable",
-        "not-repairable", "not-upgradable", "not-in-kill-statistics", "hide-alt-info"},
-      selectable_in_game = false,
-      max_health = 1000,
-      collision_box = {{-0.1, -0.1}, {0.1, 0.1}},
-      collision_mask = {layers = {}},
-      inventory_size = size,
-      inventory_type = "normal",
-      picture = util.empty_sprite()
-    }
-  end
 
   -- The controller's upgrade slots: a hidden container on top of it, opened with the open key.
   new[#new + 1] =
@@ -220,7 +189,7 @@ do
     max_health = 1000,
     collision_box = {{-0.1, -0.1}, {0.1, 0.1}},
     collision_mask = {layers = {}},
-    inventory_size = shared.rs.max_range_upgrades + 2,   -- then a planetary link and a quantum link
+    inventory_size = shared.rs.max_range_upgrades + 1,   -- then one slot for a planetary or quantum link
     inventory_type = "with_filters_and_bar",
     picture = util.empty_sprite()
   }
