@@ -8,6 +8,7 @@
 -- move items between the vault and whatever they face. Range upgrades in a
 -- disk drive within a controller's base range extend that controller's reach.
 local shared = require("shared")
+local util = require("util")
 
 local M = {}
 
@@ -807,31 +808,93 @@ function M.show_range(player)
   storage.rs.range_shown[player.index] = {unit_number = controller.unit_number, range = range, objects = objects}
 end
 
--- A note beside the controller's upgrade slots.
+-- The panel beside the controller's upgrade slots: what kind of network it runs, how full its
+-- store is, and what each kind of slot does and holds. Rebuilt while open, so it stays current.
 local function show_controller_note(player, slots)
   local frame = player.gui.relative.imf_controller_note
+  if frame and not frame.inner.head then
+    frame.destroy()   -- the plain note from 0.18.0 and before
+    frame = nil
+  end
   if not frame then
     frame = player.gui.relative.add{
       type = "frame", name = "imf_controller_note", caption = {"imf.rs-controller-title"}, direction = "vertical",
       anchor = {gui = defines.relative_gui_type.container_gui, position = defines.relative_gui_position.right, name = SLOTS}
     }
     local inner = frame.add{type = "frame", name = "inner", style = "inside_shallow_frame_with_padding", direction = "vertical"}
-    inner.add{type = "label", name = "r_status"}
-    local note = inner.add{type = "label", name = "r_note", caption = {"imf.rs-controller-note",
-      shared.rs.range_per_upgrade, shared.rs.max_range_upgrades}}
-    note.style.single_line = false
-    note.style.maximal_width = 260
-    note.style.top_margin = 8
+    inner.style.width = 320
+    inner.add{type = "label", name = "head", style = "caption_label"}
+    inner.add{type = "label", name = "store"}
+    local bar = inner.add{type = "progressbar", name = "bar"}
+    bar.style.horizontally_stretchable = true
+    inner.add{type = "label", name = "disks"}
+    inner.add{type = "line", name = "rule"}.style.top_margin = 4
+    inner.add{type = "table", name = "rows", column_count = 2}.style.vertical_spacing = 8
+    inner.add{type = "line", name = "rule2"}.style.top_margin = 4
+    inner.add{type = "label", name = "load"}
   end
-  frame.inner.r_note.caption = {"imf.rs-controller-note", shared.rs.range_per_upgrade, shared.rs.max_range_upgrades}
-  local status
+  local inner = frame.inner
+  local controller
   for unit_number, candidate in pairs(storage.rs.slots) do
-    if candidate == slots then
-      local controller = storage.rs.controllers[unit_number]
-      status = controller and controller.valid and controller.custom_status
-    end
+    if candidate == slots then controller = storage.rs.controllers[unit_number] end
   end
-  frame.inner.r_status.caption = status and status.label or ""
+  local info = controller and controller.valid and storage.rs.controller_info and storage.rs.controller_info[controller.unit_number]
+  local inventory = slots.get_inventory(defines.inventory.chest)
+  local upgrades = math.min(inventory.get_item_count(RANGE_UPGRADE), shared.rs.max_range_upgrades)
+  local planetary = inventory.get_item_count(PLANETARY_LINK) > 0
+  local quantum = inventory.get_item_count(QUANTUM_LINK) > 0
+
+  -- headline and store
+  local powered = info and info.powered
+  if not powered then
+    inner.head.caption = {"imf.rs-ctl-head-offline"}
+    inner.head.style.font_color = {1, 0.35, 0.3}
+  else
+    inner.head.caption = {quantum and "imf.rs-ctl-head-quantum" or planetary and "imf.rs-ctl-head-planet" or "imf.rs-ctl-head-own"}
+    inner.head.style.font_color = quantum and {0.45, 0.9, 1} or planetary and {0.55, 1, 0.6} or {1, 0.9, 0.7}
+  end
+  local stats = powered and storage.rs.stats and storage.rs.stats[info.key] or nil
+  inner.store.visible, inner.bar.visible = stats ~= nil, stats ~= nil
+  if stats then
+    if stats.slots == 0 then
+      inner.store.caption = {"imf.rs-ctl-no-disks"}
+      inner.bar.value = 0
+    else
+      inner.store.caption = {"imf.rs-ctl-store", util.format_number(stats.used, true), util.format_number(stats.slots, true),
+        math.floor(stats.used / stats.slots * 100 + 0.5)}
+      inner.bar.value = math.min(1, stats.used / stats.slots)
+    end
+    inner.bar.style.color = (stats.slots == 0 or stats.used >= stats.slots) and {1, 0.25, 0.2}
+      or (stats.used >= stats.slots * 0.8 and {1, 0.8, 0.2} or {0.3, 0.85, 0.35})
+  end
+  inner.disks.visible = powered and (planetary or quantum) and info.slots > 0 or false
+  if inner.disks.visible then inner.disks.caption = {"imf.rs-ctl-disks", util.format_number(info.slots, true)} end
+
+  -- one row per kind of slot
+  local rows = inner.rows
+  rows.clear()
+  local function row(item, title, detail, fitted)
+    local icon = rows.add{type = "sprite", sprite = "item/" .. item}
+    icon.style.size = 32
+    icon.style.stretch_image_to_widget_size = true
+    local text = rows.add{type = "flow", direction = "vertical"}
+    text.style.vertical_spacing = 0
+    local name = text.add{type = "label", caption = title, style = "bold_label"}
+    if not fitted then name.style.font_color = {0.6, 0.6, 0.6} end
+    local line = text.add{type = "label", caption = detail}
+    line.style.single_line = false
+    line.style.maximal_width = 264
+  end
+  local range = RANGE + shared.rs.range_per_upgrade * upgrades
+  row(RANGE_UPGRADE, {"imf.rs-ctl-range", upgrades, shared.rs.max_range_upgrades},
+    {"imf.rs-ctl-range-detail", range, shared.rs.range_per_upgrade}, upgrades > 0)
+  row(PLANETARY_LINK, {"item-name." .. PLANETARY_LINK},
+    {planetary and (quantum and "imf.rs-ctl-planet-overridden" or "imf.rs-ctl-planet-on") or "imf.rs-ctl-planet-off"}, planetary)
+  row(QUANTUM_LINK, {"item-name." .. QUANTUM_LINK}, {quantum and "imf.rs-ctl-quantum-on" or "imf.rs-ctl-quantum-off"}, quantum)
+
+  inner.rule2.visible = powered or false
+  inner.load.visible = powered or false
+  if powered then inner.load.caption = {"imf.rs-ctl-load", info.interfaces, string.format("%.0f", info.kw)} end
 end
 
 -- The controller has no window of its own: the open key on it opens its upgrade slots.
@@ -1076,6 +1139,7 @@ function M.update()
   -- Which store each controller uses, by the links in its slots. Controllers are taken oldest
   -- first, so a device in range of several belongs to the oldest powered one.
   local store_of = {}        -- device unit_number -> store key
+  local infos = {}           -- controller unit_number -> what its panel shows
   local keys, links = {}, {} -- controller unit_number -> store key, and which link it holds
   local planets_in_use = {}  -- planet store keys some powered controller uses
   local order = {}
@@ -1134,6 +1198,7 @@ function M.update()
       end
       controller.power_usage = kw * 1000 / 60
       local powered = controller.energy > 0
+      infos[unit_number] = {powered = powered, key = keys[unit_number], slots = slots, kw = kw, interfaces = #interfaces}
       if powered then
         local key = keys[unit_number]
         local network = networks[key] or {slots = 0, force = controller.force, surface = surface, position = pos}
@@ -1165,6 +1230,7 @@ function M.update()
 
   rs.ranges = ranges
   rs.store_of = store_of
+  rs.controller_info = infos
 
   -- Capacity: how many items the disks let the store hold.
   local vaults = {}   -- store key -> the store, where a powered network has capacity or items
@@ -1241,6 +1307,8 @@ function M.update()
   for _, player in pairs(game.connected_players) do
     if player.opened_gui_type == defines.gui_type.entity and player.opened and player.opened.valid and player.opened.name == DRIVE then
       show_report(player, player.opened)
+    elseif player.opened_gui_type == defines.gui_type.entity and player.opened and player.opened.valid and player.opened.name == SLOTS then
+      show_controller_note(player, player.opened)
     end
   end
   M.view.update()

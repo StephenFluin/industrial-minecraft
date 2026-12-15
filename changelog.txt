@@ -4,6 +4,7 @@ Date: 2026-12-14
   Features:
     - Planetary and quantum links. A storage controller's window has two more slots. Without a link a controller keeps a store of its own, reached only by the devices in its range. A planetary link in the fifth slot shares one store with every planetary-linked controller on the same planet. A quantum link in the last slot shares one with every quantum-linked controller on any planet or space platform. Linked controllers pool their items and the room of all their disks, and what a controller's own store held moves into the store it joins. Both are unlocked by Refined storage 1 for now; the planetary link adds 20 kW to the controller's draw, the quantum link 50 kW.
   Changes:
+    - The panel beside a storage controller's slots is laid out instead of one long line and a block of text: a coloured headline (standalone, planet linked, quantum linked or offline), how full its store is with a bar, then a row for each kind of slot with its icon, what is fitted and what it does, and the controller's interfaces and power. It updates while open.
     - Controllers built before this version get a planetary link in their new slot, so every network keeps sharing its planet's store as before.
 ---------------------------------------------------------------------------------------------------
 Version: 0.17.0
