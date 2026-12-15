@@ -59,13 +59,12 @@ end
 
 local function key_of(name, quality) return name .. "/" .. (quality or "normal") end
 
--- Bring a grid of item buttons in line with `items` without rebuilding it. A button is only
--- created when its item appears and destroyed when it is gone; otherwise just its count and
--- tooltip change, and it is moved into place by swapping. Rebuilding would destroy the button
--- under the mouse between press and release, and the game would drop the click. `first` is the
--- index of the first item button (after any fixed buttons at the start of the grid). With `hold`,
--- buttons already shown keep their order and new items go after them, so a list sorted by count
--- does not reshuffle as counts change.
+-- Bring a grid of item buttons in line with `items` without rebuilding it. Rebuilding would
+-- destroy the button under the mouse between press and release, and the game would drop the click.
+-- `first` is the index of the first item button (after any fixed buttons at the start of the grid).
+-- With `hold`, nothing moves while the window is open: an item that runs out leaves its slot empty,
+-- it comes back to that slot if it returns, and a new item goes at the end. Without it the grid is
+-- laid out afresh in the order of `items`, dropping empty slots.
 local function sync(grid, items, kind, tooltip_key, first, hold)
   local existing = {}
   for _, child in pairs(grid.children) do
@@ -75,24 +74,21 @@ local function sync(grid, items, kind, tooltip_key, first, hold)
       if existing[key] then child.destroy() else existing[key] = child end
     end
   end
-  if hold then
-    local place, held, added = {}, {}, {}
-    for key, button in pairs(existing) do place[key] = button.get_index_in_parent() end
-    for _, item in ipairs(items) do
-      local at = place[key_of(item.name, item.quality)]
-      if at then held[#held + 1] = {at = at, item = item} else added[#added + 1] = item end
-    end
-    table.sort(held, function(a, b) return a.at < b.at end)
-    items = {}
-    for _, entry in ipairs(held) do items[#items + 1] = entry.item end
-    for _, item in ipairs(added) do items[#items + 1] = item end
-  end
   local wanted = {}
-  for _, item in ipairs(items) do wanted[key_of(item.name, item.quality)] = true end
+  for _, item in ipairs(items) do wanted[key_of(item.name, item.quality)] = item end
   for key, button in pairs(existing) do
     if not wanted[key] then
-      button.destroy()
-      existing[key] = nil
+      if hold then
+        if button.sprite ~= "" then
+          button.sprite = ""
+          button.number = nil
+          button.quality = nil
+          button.tooltip = ""
+        end
+      else
+        button.destroy()
+        existing[key] = nil
+      end
     end
   end
   for index, item in ipairs(items) do
@@ -104,17 +100,24 @@ local function sync(grid, items, kind, tooltip_key, first, hold)
         quality = item.quality ~= "normal" and item.quality or nil, tooltip = tooltip,
         tags = {imf_view = kind, item = item.name, quality = item.quality}
       }
+    elseif button.sprite == "" then
+      button.sprite = "item/" .. item.name
+      button.quality = item.quality ~= "normal" and item.quality or nil
+      button.number = item.count
+      button.tooltip = tooltip
     elseif button.number ~= item.count then
       button.number = item.count
       button.tooltip = tooltip
     end
-    local at, want = button.get_index_in_parent(), first + index - 1
-    if at ~= want then grid.swap_children(at, want) end
+    if not hold then
+      local at, want = button.get_index_in_parent(), first + index - 1
+      if at ~= want then grid.swap_children(at, want) end
+    end
   end
 end
 
--- `resort` puts a list sorted by count back in order; otherwise it holds its order while counts
--- change, and is only sorted again when the window opens, the search changes or the sort is switched.
+-- `resort` lays the grids out afresh in sorted order; otherwise nothing moves while the window is
+-- open. They are only sorted again when the window opens, the search changes or the sort is switched.
 local function refresh(player, resort)
   local view = views()[player.index]
   local frame = player.gui.screen[FRAME]
@@ -126,7 +129,7 @@ local function refresh(player, resort)
   -- the player's own items, one button per kind
   local main = player.get_main_inventory()
   local mode = sort_mode(player)
-  local hold = mode == "count" and not resort
+  local hold = not resort
   sync(frame.panes.mine.scroll.grid, main and totals(main, "", mode) or {}, "mine", "imf.rs-view-mine", 1, hold)
   local grid = body.scroll.grid
   if not inventory then
@@ -203,7 +206,7 @@ local function open(player, interface)
   views()[player.index] = {interface = interface, search = ""}
   frame.force_auto_center()
   player.opened = frame
-  refresh(player)
+  refresh(player, true)
 end
 
 -- Move up to `count` of an item out of the network into a stack or an inventory. Whole stacks are
@@ -338,6 +341,8 @@ function V.on_gui_click(player, event)
         player.create_local_flying_text{text = {"imf.rs-port-full"}, create_at_cursor = true}
       end
     end
+  elseif element.sprite == "" then
+    -- an emptied slot, kept so the grid does not shift: nothing to take
   elseif what == "mine" and prototypes.item[tags.item] and player.get_main_inventory() then
     local size = prototypes.item[tags.item].stack_size
     local count = event.control and math.huge or
