@@ -220,7 +220,7 @@ do
     max_health = 1000,
     collision_box = {{-0.1, -0.1}, {0.1, 0.1}},
     collision_mask = {layers = {}},
-    inventory_size = shared.rs.max_range_upgrades,
+    inventory_size = shared.rs.max_range_upgrades + 2,   -- then a planetary link and a quantum link
     inventory_type = "with_filters_and_bar",
     picture = util.empty_sprite()
   }
@@ -242,6 +242,38 @@ do
     localised_description = {"imf.range-upgrade-description", tostring(shared.rs.range_per_upgrade),
       tostring(shared.rs.max_range_upgrades)}
   }
+  -- Planetary link: goes in the controller's fifth slot and joins its network to its planet's store.
+  new[#new + 1] =
+  {
+    type = "item",
+    name = "imf-planetary-link",
+    icons =
+    {
+      {icon = lib.icon("basic-processor"), icon_size = 64, tint = {r = 0.45, g = 1.0, b = 0.55}},
+      {icon = "__base__/graphics/icons/radar.png", icon_size = 64, scale = 0.3, shift = {8, 8}}
+    },
+    subgroup = "imf-storage",
+    order = "f2-a",
+    stack_size = 1,
+    localised_description = {"imf.planetary-link-description", tostring(shared.rs.planetary_kw)}
+  }
+  recipe("imf-planetary-link", nil, 5, {i("imf-basic-processor", 2), i("imf-quartz-enriched-iron", 4), i("copper-cable", 10)})
+  -- Quantum link: goes in the controller's last slot and joins its network to the shared store.
+  new[#new + 1] =
+  {
+    type = "item",
+    name = "imf-quantum-link",
+    icons =
+    {
+      {icon = lib.icon("advanced-processor"), icon_size = 64, tint = {r = 0.35, g = 0.95, b = 1.0}},
+      {icon = "__base__/graphics/icons/beacon.png", icon_size = 64, scale = 0.3, shift = {8, 8}}
+    },
+    subgroup = "imf-storage",
+    order = "f2-b",
+    stack_size = 1,
+    localised_description = {"imf.quantum-link-description", tostring(shared.rs.quantum_kw)}
+  }
+  recipe("imf-quantum-link", nil, 10, {i("imf-advanced-processor", 2), i("imf-quartz-enriched-iron", 4), i("advanced-circuit", 5)})
   -- Speed upgrade: goes in an importer's or exporter's speed slots.
   new[#new + 1] =
   {
@@ -377,7 +409,7 @@ data:extend({
     icons = {{icon = "__base__/graphics/technology/logistic-system.png", icon_size = 256, tint = RS_TINT}},
     effects = unlock("imf-quartz-enriched-iron", "imf-basic-processor", "imf-advanced-processor", "imf-storage-controller",
       "imf-storage-interface", "imf-logistic-interface", "imf-range-upgrade", "imf-disk-drive", "imf-storage-disk-1k", "imf-storage-disk-4k", "imf-storage-importer",
-      "imf-storage-exporter", "imf-request-monitor"),
+      "imf-storage-exporter", "imf-request-monitor", "imf-planetary-link", "imf-quantum-link"),
     prerequisites = {"imf-factories-1", "advanced-circuit"},
     unit = {count = 150, ingredients = {{"automation-science-pack", 1}, {"logistic-science-pack", 1}}, time = 30}
   },

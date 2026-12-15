@@ -11,6 +11,8 @@ return
     max_slots = 480,   -- size of the old slot-based stores
     base_kw = 100,     -- controller idle draw
     interface_kw = 20, -- per connected interface
+    planetary_kw = 20, -- a controller holding a planetary link
+    quantum_kw = 50,   -- a controller holding a quantum link
     port_kw = 30,      -- drawn from the grid by each importer or exporter
     port_items = 12,   -- items an importer or exporter moves per half second
     max_speed_upgrades = 4, -- speed upgrades an importer or exporter takes; each doubles what it moves

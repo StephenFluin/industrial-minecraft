@@ -118,8 +118,20 @@ Hover a controller, interface, disk drive, importer or exporter to see why it is
 range, no disks, network full, nothing in front, no items chosen). Opening a disk drive shows a storage report: what
 its disks provide and how full the network is.
 
-To reach further, open the controller and put **Storage range upgrades** in its four slots. Each one extends that
-controller's range by 16 tiles, up to 104 tiles.
+To reach further, open the controller and put **Storage range upgrades** in its first four slots. Each one extends
+that controller's range by 16 tiles, up to 104 tiles.
+
+On its own a controller keeps a store of its own, reached only by the devices in its range. Its last two slots take
+links that join it to a bigger store:
+
+- **Planetary link** (fifth slot): shares one store with every planetary-linked controller on the same planet. The
+  controller draws 20 kW more.
+- **Quantum link** (last slot): shares one store with every quantum-linked controller on any planet or space
+  platform. The controller draws 50 kW more.
+
+Linked controllers pool their items and the room of all their disks. When a controller is linked, what its own store
+held moves into the store it joins. The first quantum link on a planet also brings in that planet's store, once no
+powered planetary-linked controller there still uses it. Both links are unlocked by Refined storage 1 for now.
 
 | Disk | 1k | 4k | 16k | 64k | 256k | 1024k | 4096k | 16384k |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -128,8 +140,8 @@ controller's range by 16 tiles, up to 104 tiles.
 | Science | red, green | red, green | + blue | + blue | + purple | + purple | + yellow | + yellow |
 
 Capacity is counted in items whatever their stack size, and there is no upper limit: add more disks and drives. The store holds up to 1,000 different kinds of item. The controller draws 100 kW plus 20 kW per interface and the power of each disk in range: each tier holds four times as much as the one below for twice the power. Without a
-powered controller in range an interface shows nothing, but the items stay in the network until one comes back. Each surface
-has its own network. Components are quartz enriched iron (infuser) and processors.
+powered controller in range an interface shows nothing, but the items stay in the network until one comes back.
+Components are quartz enriched iron (infuser) and processors.
 
 **Essence farming (Mystical Agriculture).** An **Essence farm** turns one seed and 100 water into 16 essence in a
 minute. Planting uses up the seed, and 4 essence make a new one, so a farm nets 12 essence a minute. Inferium essence
