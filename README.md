@@ -97,7 +97,7 @@ the vanilla reactor's neighbour bonus.
    requests inside the roboports' construction area. It also feeds rocket silos that request items for space
    platforms: a silo only takes on a platform's request once robots can reach a full rocket of the items, so
    while a silo has a rocket ready the interface offers up to a rocket's worth of each item the platform above
-   is short of.
+   is short of. A new platform waiting above the planet for its starter pack gets one the same way.
 
 To move more, fit **Storage speed upgrades**: open an importer or exporter and click one of its four speed slots
 with the card in hand, or ctrl+click the importer or exporter to fit as many as it has room for (from your hand, or from

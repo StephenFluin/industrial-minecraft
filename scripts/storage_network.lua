@@ -298,12 +298,21 @@ local function construction_needs(robots)
 end
 
 -- What the space platforms stopped above a planet ask to have sent up from it and do not have
--- yet: "name/quality" -> how many to offer the silo, added to `into`.
+-- yet: "name/quality" -> how many to offer the silo, added to `into`. A platform that has not been
+-- built yet asks for its starter pack.
 local function platform_needs(surface, force, into)
   local planet = surface.planet
   if not planet then return end
   local lift = prototypes.utility_constants.default_rocket_lift_weight
   for _, platform in pairs(force.platforms) do
+    local pack = platform.valid and platform.state == defines.space_platform_state.waiting_for_starter_pack and platform.starter_pack
+    local over = platform.valid and platform.space_location
+    if pack and over and over.name == planet.name then
+      local name = type(pack.name) == "string" and pack.name or pack.name.name
+      local quality = pack.quality and (type(pack.quality) == "string" and pack.quality or pack.quality.name) or "normal"
+      local key = name .. "/" .. quality
+      into[key] = (into[key] or 0) + 1
+    end
     local hub = platform.valid and platform.hub
     local at = platform.valid and platform.space_location
     if hub and hub.valid and at and at.name == planet.name then
