@@ -29,6 +29,7 @@ REPO = Path(__file__).resolve().parent.parent
 GITHUB = "https://github.com/StephenFluin/stephens-factorio-mods"
 RAW = "https://raw.githubusercontent.com/StephenFluin/stephens-factorio-mods/main"
 KEY_FILE = Path.home() / ".config" / "factorio-mod-portal" / "api-key"
+CATEGORY = {"industrial-minecraft": "overhaul"}   # portal category for a first publish; others are "content"
 IMAGE = re.compile(r"\.(png|jpe?g|gif|webp)$", re.I)
 
 
@@ -115,7 +116,7 @@ def main():
               f"(Factorio {info.get('factorio_version')}) from {zip_path.name}")
         fields = {}
         if publish:
-            fields = {"description": portal_description(folder), "category": "content",
+            fields = {"description": portal_description(folder), "category": CATEGORY.get(name, "content"),
                       "source_url": f"{GITHUB}/tree/main/{name}"}
             licence = folder / "LICENSE"
             if licence.exists() and licence.read_text().startswith("MIT License"):
