@@ -11,7 +11,7 @@ local function i(name, amount) return {type = "item", name = name, amount = amou
 -- assembler as in Refined Storage: three iron and one quartz (stone here) make four.
 local IMF = mods["industrial-minecraft"] ~= nil
 local function glass(amount) return IMF and i("imf-glass", amount) or i("plastic-bar", amount) end
--- Planetary and quantum links by the rsn-difficulty startup setting: what they cost, how long they
+-- Planetary and quantum links by the rsf-difficulty startup setting: what they cost, how long they
 -- take, and which Refined storage technology unlocks them (whose prerequisites make the ingredients).
 local LINKS =
 ({
@@ -34,7 +34,7 @@ local LINKS =
     quantum = {tech = 4, time = 240, ingredients = {i("imf-advanced-processor", 100), i("imf-quartz-enriched-iron", 400),
       i("processing-unit", 100), i("advanced-circuit", 200)}}
   }
-})[settings.startup["rsn-difficulty"].value]
+})[settings.startup["rsf-difficulty"].value]
 local function casing(amount) return IMF and i("imf-machine-casing", amount) or i("steel-plate", amount * 2) end
 
 local RS_TINT = {r = 0.3, g = 0.85, b = 1.0}

@@ -346,12 +346,12 @@ script.on_init(function()
   setup_freeplay()
 end)
 
--- The storage network moved to its own mod, refined-storage-network. A save from when it was part of
+-- The storage network moved to its own mod, refined-storage-factorio. A save from when it was part of
 -- this mod hands its network over, so every store keeps its items; the buildings keep their names.
 local function hand_over_storage_network()
   if not storage.rs then return end
-  if remote.interfaces["refined-storage-network"] then
-    remote.call("refined-storage-network", "adopt", storage.rs)
+  if remote.interfaces["refined-storage-factorio"] then
+    remote.call("refined-storage-factorio", "adopt", storage.rs)
     storage.rs = nil
   else
     game.print({"imf.storage-moved"})

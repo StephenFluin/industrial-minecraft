@@ -48,15 +48,15 @@ MACHINES = {
     "dissolver": {"tiles": 5, "view": (8.0, 8.0), "target_z": 0.8, "columns": 8, "hot": (0.45, 1.0, 0.3), "glow": "anim"},
     # Mystical Agriculture
     "farm": {"view": (5.0, 5.0), "target_z": 0.5, "columns": 8, "hot": (0.7, 1.0, 0.35), "glow": "anim"},
-    # Refined Storage (the refined-storage-network mod): a small data centre
-    "controller": {"mod": "refined-storage-network", "tiles": 4, "view": (7.0, 7.0), "target_z": 0.7, "columns": 8, "hot": (0.3, 0.8, 1.0), "led": (0.3, 0.85, 1.0),
+    # Refined Storage (the refined-storage-factorio mod): a small data centre
+    "controller": {"mod": "refined-storage-factorio", "tiles": 4, "view": (7.0, 7.0), "target_z": 0.7, "columns": 8, "hot": (0.3, 0.8, 1.0), "led": (0.3, 0.85, 1.0),
                    "glow": "anim"},
-    "interface": {"mod": "refined-storage-network", "tiles": 1, "view": (2.5, 2.5), "target_z": 0.3, "columns": 1, "frames": 1, "led": (0.3, 0.85, 1.0)},
-    "disk-drive": {"mod": "refined-storage-network", "tiles": 1, "view": (2.5, 2.5), "target_z": 0.3, "columns": 1, "frames": 1, "led": (0.3, 0.85, 1.0)},
-    "request-monitor": {"mod": "refined-storage-network", "tiles": 1, "view": (2.5, 2.5), "target_z": 0.45, "columns": 1, "frames": 1, "led": (1.0, 0.3, 0.22)},
+    "interface": {"mod": "refined-storage-factorio", "tiles": 1, "view": (2.5, 2.5), "target_z": 0.3, "columns": 1, "frames": 1, "led": (0.3, 0.85, 1.0)},
+    "disk-drive": {"mod": "refined-storage-factorio", "tiles": 1, "view": (2.5, 2.5), "target_z": 0.3, "columns": 1, "frames": 1, "led": (0.3, 0.85, 1.0)},
+    "request-monitor": {"mod": "refined-storage-factorio", "tiles": 1, "view": (2.5, 2.5), "target_z": 0.45, "columns": 1, "frames": 1, "led": (1.0, 0.3, 0.22)},
     # 1x1 and rotatable: four frames, one per facing, in the order an inserter's platform sheet uses
-    "importer": {"mod": "refined-storage-network", "tiles": 1, "view": (2.5, 2.5), "target_z": 0.2, "columns": 4, "frames": 4, "turntable": (180, 90, 0, -90)},
-    "exporter": {"mod": "refined-storage-network", "tiles": 1, "view": (2.5, 2.5), "target_z": 0.2, "columns": 4, "frames": 4, "turntable": (180, 90, 0, -90)},
+    "importer": {"mod": "refined-storage-factorio", "tiles": 1, "view": (2.5, 2.5), "target_z": 0.2, "columns": 4, "frames": 4, "turntable": (180, 90, 0, -90)},
+    "exporter": {"mod": "refined-storage-factorio", "tiles": 1, "view": (2.5, 2.5), "target_z": 0.2, "columns": 4, "frames": 4, "turntable": (180, 90, 0, -90)},
     # Powah: the orb stands taller than its footprint ("rise"); the rod is one still, its crystal tinted per tier.
     # "clean_accent": the accent parts are polished crystal and glowing trim, not weathered paint.
     "energizing-orb": {"view": (5.0, 5.5), "target_z": 1.0, "columns": 8, "hot": (0.78, 0.6, 1.0), "glow": "anim",

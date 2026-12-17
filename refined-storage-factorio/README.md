@@ -1,4 +1,4 @@
-# Refined Storage Network
+# Refined Storage Factorio
 
 A Refined Storage-style item network for Factorio 2.1: a controller, disk drives and storage disks that give the
 network its room, interfaces that all open the same store, importers and exporters that move items in and out of
@@ -120,4 +120,4 @@ and what they hold.
 The sprites are rendered from Blender models by the tools in the `industrial-minecraft` folder of this repository
 (`tools/render_machines.py`, `tools/draw_entities.py`, `tools/generate_graphics.py`), which write the storage
 machines' sprites and icons into this folder. `python3 tools/build.py` packages the mod as
-`dist/refined-storage-network_<version>.zip`.
+`dist/refined-storage-factorio_<version>.zip`.

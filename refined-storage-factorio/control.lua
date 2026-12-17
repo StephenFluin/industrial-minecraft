@@ -1,4 +1,4 @@
--- Refined Storage Network: runtime script. The network itself is in scripts/storage_network.lua.
+-- Refined Storage Factorio: runtime script. The network itself is in scripts/storage_network.lua.
 
 local storage_network = require("scripts.storage_network")
 
@@ -100,7 +100,7 @@ script.on_configuration_changed(function()
   for _, force in pairs(game.forces) do force.reset_technology_effects() end
 end)
 
-remote.add_interface("refined-storage-network", {
+remote.add_interface("refined-storage-factorio", {
   -- Industrial Minecraft 0.18 and earlier ran the network itself. When a save from then is loaded with
   -- both mods, it hands over its network state here so every store keeps its items.
   adopt = function(state)

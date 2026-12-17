@@ -15,7 +15,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter
 ROOT = Path(__file__).resolve().parent.parent
 ENTITY = ROOT / "graphics" / "entity" / "custom"
 ICONS = ROOT / "graphics" / "icons"
-RS_ICONS = ROOT.parent / "refined-storage-network" / "graphics" / "icons"   # the storage mod in this repository
+RS_ICONS = ROOT.parent / "refined-storage-factorio" / "graphics" / "icons"   # the storage mod in this repository
 SS = 3
 
 

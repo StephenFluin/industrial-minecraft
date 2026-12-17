@@ -1,7 +1,7 @@
 -- Helpers for building the storage prototypes out of rendered sprites and base-game entities.
 local lib = {}
 
-local MOD = "__refined-storage-network__/graphics/"
+local MOD = "__refined-storage-factorio__/graphics/"
 
 function lib.icon(name)
   return MOD .. "icons/" .. name .. ".png"

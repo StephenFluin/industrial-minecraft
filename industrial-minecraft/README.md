@@ -71,7 +71,7 @@ the vanilla reactor's neighbour bonus.
 
 ## Mystical Agriculture, Flux Networks and storage
 
-**Storage network.** The Refined Storage-style item network is now its own mod, [Refined Storage Network](../refined-storage-network/), in the same repository. With both installed its recipes use this mod's glass, machine casings and metallurgic infuser, and saves from 0.18 and earlier keep their networks and items.
+**Storage network.** The Refined Storage-style item network is now its own mod, [Refined Storage Factorio](../refined-storage-factorio/), in the same repository. With both installed its recipes use this mod's glass, machine casings and metallurgic infuser, and saves from 0.18 and earlier keep their networks and items.
 
 **Essence farming (Mystical Agriculture).** An **Essence farm** turns one seed and 100 water into 16 essence in a
 minute. Planting uses up the seed, and 4 essence make a new one, so a farm nets 12 essence a minute. Inferium essence

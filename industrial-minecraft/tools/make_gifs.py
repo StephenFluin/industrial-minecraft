@@ -18,9 +18,9 @@ from pathlib import Path
 from PIL import Image, ImageChops
 
 ROOT = Path(__file__).resolve().parent.parent
-# this mod's rendered machines and the storage machines of refined-storage-network, in the same repository
+# this mod's rendered machines and the storage machines of refined-storage-factorio, in the same repository
 SHEET_DIRS = [ROOT / "graphics" / "entity" / "rendered",
-              ROOT.parent / "refined-storage-network" / "graphics" / "entity" / "rendered"]
+              ROOT.parent / "refined-storage-factorio" / "graphics" / "entity" / "rendered"]
 OUT = ROOT / "docs" / "animations"
 PX_PER_TILE = 64
 GROUND = (96, 78, 48)

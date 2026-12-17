@@ -12,7 +12,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ROOT = Path(__file__).resolve().parent.parent
 ICONS = ROOT / "graphics" / "icons"
-RS_ICONS = ROOT.parent / "refined-storage-network" / "graphics" / "icons"   # the storage mod in this repository
+RS_ICONS = ROOT.parent / "refined-storage-factorio" / "graphics" / "icons"   # the storage mod in this repository
 ENTITY = ROOT / "graphics" / "entity"
 TECH = ROOT / "graphics" / "technology"
 SS = 4  # supersampling factor

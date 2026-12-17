@@ -1,7 +1,7 @@
 {
-  "name": "refined-storage-network",
+  "name": "refined-storage-factorio",
   "version": "0.1.0",
-  "title": "Refined Storage Network",
+  "title": "Refined Storage Factorio",
   "author": "Stephen Fluin",
   "factorio_version": "2.1",
   "dependencies": ["base >= 2.1.0", "? space-age", "? quality", "? industrial-minecraft >= 0.19.0"],

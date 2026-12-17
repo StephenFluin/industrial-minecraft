@@ -2,7 +2,7 @@
 Version: 0.19.0
 Date: 2026-12-17
   Changes:
-    - The Refined Storage-style item network is now its own mod, Refined Storage Network, so it can be used without the rest of Industrial Minecraft. With both installed its recipes are unchanged: they use this mod's glass, machine casings and metallurgic infuser, and Refined storage 1 still follows Factories 1. A save that used the storage network keeps its buildings and the items in every store when it is loaded with both mods; loaded without Refined Storage Network, the storage buildings are removed and a message says so.
+    - The Refined Storage-style item network is now its own mod, Refined Storage Factorio, so it can be used without the rest of Industrial Minecraft. With both installed its recipes are unchanged: they use this mod's glass, machine casings and metallurgic infuser, and Refined storage 1 still follows Factories 1. A save that used the storage network keeps its buildings and the items in every store when it is loaded with both mods; loaded without Refined Storage Factorio, the storage buildings are removed and a message says so.
 ---------------------------------------------------------------------------------------------------
 Version: 0.18.0
 Date: 2026-12-14
