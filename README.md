@@ -21,3 +21,15 @@ To play a working copy, link each folder into Factorio's mods folder under its m
 
 The storage network's sprites are rendered by Industrial Minecraft's Blender tools, which write them into
 `refined-storage-factorio/`.
+
+## Releasing
+
+Build the mod's zip(s), then upload them with your mod portal API key (from https://factorio.com/profile, with the
+"ModPortal: Upload Mods" usage, plus "Publish Mods" for a mod's first upload):
+
+```bash
+FACTORIO_API_KEY=... python3 tools/upload_mod.py refined-storage-factorio/dist/refined-storage-factorio_0.1.0.zip
+```
+
+Several zips upload in the order given (the fabricator's 2.0 zip, then its 2.1 zip). `--dry-run` shows what would
+happen. A version the portal already has is refused: every change bumps the mod's version (see `CLAUDE.md`).
