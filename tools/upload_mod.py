@@ -10,8 +10,8 @@ source, and the MIT licence if its folder has an MIT LICENSE file. A version the
 bump the version first (see CLAUDE.md).
 
 The API key comes from https://factorio.com/profile ("API keys"); it needs the "ModPortal: Upload Mods" usage, and
-"ModPortal: Publish Mods" for a mod's first upload. It is read from FACTORIO_API_KEY (or MOD_UPLOAD_API_KEY) and
-never printed.
+"ModPortal: Publish Mods" for a mod's first upload. It is read from FACTORIO_API_KEY (or MOD_UPLOAD_API_KEY), or else
+from ~/.config/factorio-mod-portal/api-key (outside the repository, readable only by you), and never printed.
 """
 import json
 import os
@@ -26,6 +26,7 @@ PORTAL = "https://mods.factorio.com"
 REPO = Path(__file__).resolve().parent.parent
 GITHUB = "https://github.com/StephenFluin/stephens-factorio-mods"
 RAW = "https://raw.githubusercontent.com/StephenFluin/stephens-factorio-mods/main"
+KEY_FILE = Path.home() / ".config" / "factorio-mod-portal" / "api-key"
 IMAGE = re.compile(r"\.(png|jpe?g|gif|webp)$", re.I)
 
 
@@ -75,8 +76,12 @@ def main():
     if not args:
         sys.exit(__doc__)
     key = os.environ.get("FACTORIO_API_KEY") or os.environ.get("MOD_UPLOAD_API_KEY")
+    if not key and KEY_FILE.exists():
+        if KEY_FILE.stat().st_mode & 0o077:
+            sys.exit(f"{KEY_FILE} can be read by other users: run  chmod 600 {KEY_FILE}")
+        key = KEY_FILE.read_text().strip()
     if not key and not dry_run:
-        sys.exit("Set FACTORIO_API_KEY to a mod portal API key from https://factorio.com/profile")
+        sys.exit(f"No API key: save one from https://factorio.com/profile in {KEY_FILE} (see the README)")
     headers = {"Authorization": f"Bearer {key}"}
 
     for zip_arg in args:
