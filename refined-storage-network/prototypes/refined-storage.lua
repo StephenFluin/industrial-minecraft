@@ -11,6 +11,30 @@ local function i(name, amount) return {type = "item", name = name, amount = amou
 -- assembler as in Refined Storage: three iron and one quartz (stone here) make four.
 local IMF = mods["industrial-minecraft"] ~= nil
 local function glass(amount) return IMF and i("imf-glass", amount) or i("plastic-bar", amount) end
+-- Planetary and quantum links by the rsn-difficulty startup setting: what they cost, how long they
+-- take, and which Refined storage technology unlocks them (whose prerequisites make the ingredients).
+local LINKS =
+({
+  easy =
+  {
+    planetary = {tech = 1, time = 5, ingredients = {i("imf-basic-processor", 2), i("imf-quartz-enriched-iron", 4), i("copper-cable", 10)}},
+    quantum = {tech = 1, time = 10, ingredients = {i("imf-advanced-processor", 2), i("imf-quartz-enriched-iron", 4), i("advanced-circuit", 5)}}
+  },
+  default =
+  {
+    planetary = {tech = 1, time = 30, ingredients = {i("imf-advanced-processor", 10), i("imf-quartz-enriched-iron", 40),
+      i("advanced-circuit", 20), i("steel-plate", 20)}},
+    quantum = {tech = 3, time = 60, ingredients = {i("imf-advanced-processor", 25), i("imf-quartz-enriched-iron", 100),
+      i("processing-unit", 25), i("advanced-circuit", 50)}}
+  },
+  hard =
+  {
+    planetary = {tech = 2, time = 120, ingredients = {i("imf-advanced-processor", 40), i("imf-quartz-enriched-iron", 150),
+      i("advanced-circuit", 50), i("steel-plate", 100)}},
+    quantum = {tech = 4, time = 240, ingredients = {i("imf-advanced-processor", 100), i("imf-quartz-enriched-iron", 400),
+      i("processing-unit", 100), i("advanced-circuit", 200)}}
+  }
+})[settings.startup["rsn-difficulty"].value]
 local function casing(amount) return IMF and i("imf-machine-casing", amount) or i("steel-plate", amount * 2) end
 
 local RS_TINT = {r = 0.3, g = 0.85, b = 1.0}
@@ -240,7 +264,7 @@ do
     stack_size = 1,
     localised_description = {"imf.planetary-link-description", tostring(shared.rs.planetary_kw)}
   }
-  recipe("imf-planetary-link", nil, 5, {i("imf-basic-processor", 2), i("imf-quartz-enriched-iron", 4), i("copper-cable", 10)})
+  recipe("imf-planetary-link", nil, LINKS.planetary.time, LINKS.planetary.ingredients)
   -- Quantum link: goes in the controller's last slot and joins its network to the shared store.
   new[#new + 1] =
   {
@@ -256,7 +280,7 @@ do
     stack_size = 1,
     localised_description = {"imf.quantum-link-description", tostring(shared.rs.quantum_kw)}
   }
-  recipe("imf-quantum-link", nil, 10, {i("imf-advanced-processor", 2), i("imf-quartz-enriched-iron", 4), i("advanced-circuit", 5)})
+  recipe("imf-quantum-link", nil, LINKS.quantum.time, LINKS.quantum.ingredients)
   -- Speed upgrade: goes in an importer's or exporter's speed slots.
   new[#new + 1] =
   {
@@ -385,14 +409,15 @@ local function unlock(...)
   return effects
 end
 
-data:extend({
+local technologies =
+{
   {
     type = "technology",
     name = "imf-refined-storage-1",
     icons = {{icon = "__base__/graphics/technology/logistic-system.png", icon_size = 256, tint = RS_TINT}},
     effects = unlock("imf-quartz-enriched-iron", "imf-basic-processor", "imf-advanced-processor", "imf-storage-controller",
       "imf-storage-interface", "imf-logistic-interface", "imf-range-upgrade", "imf-disk-drive", "imf-storage-disk-1k", "imf-storage-disk-4k", "imf-storage-importer",
-      "imf-storage-exporter", "imf-request-monitor", "imf-planetary-link", "imf-quantum-link"),
+      "imf-storage-exporter", "imf-request-monitor"),
     prerequisites = IMF and {"imf-factories-1", "advanced-circuit"} or {"advanced-circuit"},
     unit = {count = 150, ingredients = {{"automation-science-pack", 1}, {"logistic-science-pack", 1}}, time = 30}
   },
@@ -437,4 +462,9 @@ data:extend({
       time = 60
     }
   }
-})
+}
+-- the links go to the technology their difficulty puts them in, listed first among its unlocks
+for _, link in ipairs({"quantum", "planetary"}) do
+  table.insert(technologies[LINKS[link].tech].effects, 1, {type = "unlock-recipe", recipe = "imf-" .. link .. "-link"})
+end
+data:extend(technologies)

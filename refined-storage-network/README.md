@@ -78,7 +78,15 @@ Linked controllers pool their items and the room of all their disks. Items follo
 - A store whose controllers have all been removed is taken in by a powered controller on the same surface (for the
   quantum store, on any surface).
 
-Both links are unlocked by Refined storage 1 for now.
+What the links cost, and which research unlocks them, is set by the **Link difficulty** startup setting:
+
+| Difficulty | Planetary link | Quantum link |
+| --- | --- | --- |
+| Easy | Refined storage 1: 2 basic processors, 4 quartz enriched iron, 10 copper cable (5 s) | Refined storage 1: 2 advanced processors, 4 quartz enriched iron, 5 advanced circuits (10 s) |
+| Default | Refined storage 1: 10 advanced processors, 40 quartz enriched iron, 20 advanced circuits, 20 steel (30 s) | Refined storage 3: 25 advanced processors, 100 quartz enriched iron, 25 processing units, 50 advanced circuits (60 s) |
+| Hard | Refined storage 2: 40 advanced processors, 150 quartz enriched iron, 50 advanced circuits, 100 steel (120 s) | Refined storage 4: 100 advanced processors, 400 quartz enriched iron, 100 processing units, 200 advanced circuits (240 s) |
+
+Easy is what the links cost in Industrial Minecraft 0.18.
 
 | Disk | 1k | 4k | 16k | 64k | 256k | 1024k | 4096k | 16384k |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
