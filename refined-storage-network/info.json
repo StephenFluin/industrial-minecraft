@@ -1,0 +1,9 @@
+{
+  "name": "refined-storage-network",
+  "version": "0.1.0",
+  "title": "Refined Storage Network",
+  "author": "Stephen Fluin",
+  "factorio_version": "2.1",
+  "dependencies": ["base >= 2.1.0", "? space-age", "? quality", "? industrial-minecraft >= 0.19.0"],
+  "description": "A Refined Storage-style item network. A powered controller brings disk drives, interfaces, importers, exporters and request monitors in range online; storage disks set how many items it holds, every interface opens the same store, and importers and exporters move items in and out of machines with inserter-style filters and circuit conditions. Logistic robots, construction robots and rocket silos can draw from it, speed upgrades and range upgrades extend it, and planetary and quantum links share one store across a planet or across every planet and platform. Works on its own or with Industrial Minecraft for Factorio."
+}

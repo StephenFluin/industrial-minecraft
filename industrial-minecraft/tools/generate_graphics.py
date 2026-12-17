@@ -12,6 +12,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ROOT = Path(__file__).resolve().parent.parent
 ICONS = ROOT / "graphics" / "icons"
+RS_ICONS = ROOT.parent / "refined-storage-network" / "graphics" / "icons"   # the storage mod in this repository
 ENTITY = ROOT / "graphics" / "entity"
 TECH = ROOT / "graphics" / "technology"
 SS = 4  # supersampling factor
@@ -337,9 +338,12 @@ def seeds_icon(name, color):
     return save_icon(drop_shadow(img), name)
 
 
+RS_ICON_NAMES = {"quartz-enriched-iron", "basic-processor", "advanced-processor"}
+
+
 def save_icon(img, name):
     out = finish(img, 64)
-    out.save(ICONS / f"{name}.png")
+    out.save((RS_ICONS if name in RS_ICON_NAMES else ICONS) / f"{name}.png")
     return out
 
 

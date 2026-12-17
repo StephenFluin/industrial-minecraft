@@ -6,6 +6,13 @@ local shared = require("shared")
 
 local function i(name, amount) return {type = "item", name = name, amount = amount} end
 
+-- With Industrial Minecraft installed the recipes use its glass, machine casings and metallurgic
+-- infuser. On their own they use vanilla items, and quartz enriched iron is crafted by hand or in an
+-- assembler as in Refined Storage: three iron and one quartz (stone here) make four.
+local IMF = mods["industrial-minecraft"] ~= nil
+local function glass(amount) return IMF and i("imf-glass", amount) or i("plastic-bar", amount) end
+local function casing(amount) return IMF and i("imf-machine-casing", amount) or i("steel-plate", amount * 2) end
+
 local RS_TINT = {r = 0.3, g = 0.85, b = 1.0}
 
 local new =
@@ -57,8 +64,12 @@ end
 component("imf-quartz-enriched-iron", "a")
 component("imf-basic-processor", "b")
 component("imf-advanced-processor", "c")
-recipe("imf-quartz-enriched-iron", "imf-infusing", 2, {i("iron-plate", 3), i("imf-glass", 1)}, 4)
-recipe("imf-basic-processor", nil, 2, {i("imf-quartz-enriched-iron", 1), i("imf-glass", 1), i("electronic-circuit", 1)})
+if IMF then
+  recipe("imf-quartz-enriched-iron", "imf-infusing", 2, {i("iron-plate", 3), i("imf-glass", 1)}, 4)
+else
+  recipe("imf-quartz-enriched-iron", nil, 2, {i("iron-plate", 3), i("stone", 1)}, 4)
+end
+recipe("imf-basic-processor", nil, 2, {i("imf-quartz-enriched-iron", 1), glass(1), i("electronic-circuit", 1)})
 recipe("imf-advanced-processor", nil, 4, {i("imf-basic-processor", 1), i("imf-quartz-enriched-iron", 2), i("advanced-circuit", 1)})
 
 ---------------------------------------------------------------------------
@@ -103,7 +114,7 @@ do
   }
   placeable("imf-storage-controller", "a", icons, 10)
   recipe("imf-storage-controller", nil, 10,
-    {i("imf-machine-casing", 4), i("imf-quartz-enriched-iron", 20), i("imf-advanced-processor", 4), i("imf-glass", 10)})
+    {casing(4), i("imf-quartz-enriched-iron", 20), i("imf-advanced-processor", 4), glass(10)})
 end
 
 ---------------------------------------------------------------------------
@@ -301,7 +312,7 @@ for index, disk in ipairs(shared.rs.disks) do
     localised_description = {"imf.disk-description", util.format_number(disk.items), tostring(disk.kw)}
   }
   if index == 1 then
-    recipe(name, nil, 3, {i("imf-quartz-enriched-iron", 4), i("imf-glass", 2), i("imf-basic-processor", 1)})
+    recipe(name, nil, 3, {i("imf-quartz-enriched-iron", 4), glass(2), i("imf-basic-processor", 1)})
   else
     local ingredients = {i(previous, 3), i(index > 2 and "imf-advanced-processor" or "imf-basic-processor", index > 3 and 2 or 1)}
     -- from 256k up, processing units too: one more for each tier
@@ -363,7 +374,7 @@ do
   e.max_health = 150
   new[#new + 1] = e
   placeable("imf-request-monitor", "e3", icons)
-  recipe("imf-request-monitor", nil, 2, {i("imf-quartz-enriched-iron", 2), i("imf-basic-processor", 1), i("imf-glass", 2)})
+  recipe("imf-request-monitor", nil, 2, {i("imf-quartz-enriched-iron", 2), i("imf-basic-processor", 1), glass(2)})
 end
 
 data:extend(new)
@@ -382,7 +393,7 @@ data:extend({
     effects = unlock("imf-quartz-enriched-iron", "imf-basic-processor", "imf-advanced-processor", "imf-storage-controller",
       "imf-storage-interface", "imf-logistic-interface", "imf-range-upgrade", "imf-disk-drive", "imf-storage-disk-1k", "imf-storage-disk-4k", "imf-storage-importer",
       "imf-storage-exporter", "imf-request-monitor", "imf-planetary-link", "imf-quantum-link"),
-    prerequisites = {"imf-factories-1", "advanced-circuit"},
+    prerequisites = IMF and {"imf-factories-1", "advanced-circuit"} or {"advanced-circuit"},
     unit = {count = 150, ingredients = {{"automation-science-pack", 1}, {"logistic-science-pack", 1}}, time = 30}
   },
   {

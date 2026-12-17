@@ -1,0 +1,7 @@
+---------------------------------------------------------------------------------------------------
+Version: 0.1.0
+Date: 2026-12-17
+  Features:
+    - The Refined Storage-style item network from Industrial Minecraft for Factorio 0.18, as a mod of its own. Everything it did there carries over: controller, disk drives and disks up to 16384k, storage interfaces, logistic storage interface, importers and exporters with speed upgrades, range upgrades, planetary and quantum links, and the request monitor.
+    - Works without Industrial Minecraft. On its own, quartz enriched iron is crafted from 3 iron plates and 1 stone (by hand or in an assembler), plastic bars stand in for glass and steel plates for machine casings, and Refined storage 1 needs only Advanced circuit. With Industrial Minecraft installed the recipes are the ones it had.
+    - A save that used the storage network with Industrial Minecraft 0.18 or earlier keeps it: load it with this mod and Industrial Minecraft 0.19, and every store keeps its items.

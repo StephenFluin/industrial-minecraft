@@ -27,7 +27,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-OUT = ROOT / "graphics" / "entity" / "rendered"
+# Machines with a "mod" key belong to another mod in this repository and are written into its folder.
+REPO = ROOT.parent
 PX_PER_TILE = 64
 SUPERSAMPLE = 2
 DEFAULT_FRAMES = 32
@@ -47,15 +48,15 @@ MACHINES = {
     "dissolver": {"tiles": 5, "view": (8.0, 8.0), "target_z": 0.8, "columns": 8, "hot": (0.45, 1.0, 0.3), "glow": "anim"},
     # Mystical Agriculture
     "farm": {"view": (5.0, 5.0), "target_z": 0.5, "columns": 8, "hot": (0.7, 1.0, 0.35), "glow": "anim"},
-    # Refined Storage: a small data centre
-    "controller": {"tiles": 4, "view": (7.0, 7.0), "target_z": 0.7, "columns": 8, "hot": (0.3, 0.8, 1.0), "led": (0.3, 0.85, 1.0),
+    # Refined Storage (the refined-storage-network mod): a small data centre
+    "controller": {"mod": "refined-storage-network", "tiles": 4, "view": (7.0, 7.0), "target_z": 0.7, "columns": 8, "hot": (0.3, 0.8, 1.0), "led": (0.3, 0.85, 1.0),
                    "glow": "anim"},
-    "interface": {"tiles": 1, "view": (2.5, 2.5), "target_z": 0.3, "columns": 1, "frames": 1, "led": (0.3, 0.85, 1.0)},
-    "disk-drive": {"tiles": 1, "view": (2.5, 2.5), "target_z": 0.3, "columns": 1, "frames": 1, "led": (0.3, 0.85, 1.0)},
-    "request-monitor": {"tiles": 1, "view": (2.5, 2.5), "target_z": 0.45, "columns": 1, "frames": 1, "led": (1.0, 0.3, 0.22)},
+    "interface": {"mod": "refined-storage-network", "tiles": 1, "view": (2.5, 2.5), "target_z": 0.3, "columns": 1, "frames": 1, "led": (0.3, 0.85, 1.0)},
+    "disk-drive": {"mod": "refined-storage-network", "tiles": 1, "view": (2.5, 2.5), "target_z": 0.3, "columns": 1, "frames": 1, "led": (0.3, 0.85, 1.0)},
+    "request-monitor": {"mod": "refined-storage-network", "tiles": 1, "view": (2.5, 2.5), "target_z": 0.45, "columns": 1, "frames": 1, "led": (1.0, 0.3, 0.22)},
     # 1x1 and rotatable: four frames, one per facing, in the order an inserter's platform sheet uses
-    "importer": {"tiles": 1, "view": (2.5, 2.5), "target_z": 0.2, "columns": 4, "frames": 4, "turntable": (180, 90, 0, -90)},
-    "exporter": {"tiles": 1, "view": (2.5, 2.5), "target_z": 0.2, "columns": 4, "frames": 4, "turntable": (180, 90, 0, -90)},
+    "importer": {"mod": "refined-storage-network", "tiles": 1, "view": (2.5, 2.5), "target_z": 0.2, "columns": 4, "frames": 4, "turntable": (180, 90, 0, -90)},
+    "exporter": {"mod": "refined-storage-network", "tiles": 1, "view": (2.5, 2.5), "target_z": 0.2, "columns": 4, "frames": 4, "turntable": (180, 90, 0, -90)},
     # Powah: the orb stands taller than its footprint ("rise"); the rod is one still, its crystal tinted per tier.
     # "clean_accent": the accent parts are polished crystal and glowing trim, not weathered paint.
     "energizing-orb": {"view": (5.0, 5.5), "target_z": 1.0, "columns": 8, "hot": (0.78, 0.6, 1.0), "glow": "anim",
@@ -64,6 +65,16 @@ MACHINES = {
                        "clean_accent": True},
 }
 MODELS = ROOT / "models"
+
+
+def mod_root(name):
+    """The folder of the mod a machine's sprites go into."""
+    mod = MACHINES[name].get("mod")
+    return REPO / mod if mod else ROOT
+
+
+def out_dir(name):
+    return mod_root(name) / "graphics" / "entity" / "rendered"
 
 try:
     import bpy
@@ -2134,6 +2145,7 @@ def pack(name, frames_dir):
             result.paste(image.crop(box), ((index % per_row) * w, (index // per_row) * h))
         return result
 
+    OUT = out_dir(name)
     OUT.mkdir(parents=True, exist_ok=True)
     sheet(frames, columns).save(OUT / f"{name}.png", optimize=True)
     sheet(masks, len(masks)).save(OUT / f"{name}-mask.png", optimize=True)
@@ -2155,7 +2167,7 @@ def pack(name, frames_dir):
     for suffix, image in (("", frames[front].crop(box)), ("-mask", masks[min(front, len(masks) - 1)].crop(box))):
         square = Image.new("RGBA", (side, side))
         square.paste(image, ((side - w) // 2, (side - h) // 2))
-        icons = ROOT / "graphics" / "icons" / "rendered"
+        icons = mod_root(name) / "graphics" / "icons" / "rendered"
         icons.mkdir(parents=True, exist_ok=True)
         square.resize((64, 64), Image.LANCZOS).save(icons / f"{name}{suffix}.png")
 
@@ -2216,25 +2228,26 @@ def main():
     if preview:
         contact_sheet(names, frames_dir)
         return
-    # machines that were not rendered this run keep the entry they already have
-    manifest = OUT / "manifest.lua"
-    entries = {}
-    if manifest.exists():
-        for line in manifest.read_text().splitlines():
-            if line.startswith('  ["'):
-                entries[line.split('"')[1]] = line
-    for name in names:
-        info = pack(name, frames_dir)
-        light = "{%s, %s, %s}" % info["light"] if info["light"] else "nil"
-        entries[name] = (f'  ["{name}"] = {{width = {info["width"]}, height = {info["height"]}, '
-                     f'shift = {{{info["shift"][0]}, {info["shift"][1]}}}, frame_count = {info["frames"]}, '
-                     f'line_length = {info["columns"]}, glow_frames = {info["glow_frames"]}, light = {light}, '
-                     f'shadow_width = {info["shadow_width"]}, shadow_height = {info["shadow_height"]}, '
-                     f'shadow_shift = {{{info["shadow_shift"][0]}, {info["shadow_shift"][1]}}}}},')
-        print(name, info)
-    lines = ["-- Generated by tools/render_machines.py. Sizes and shifts of the rendered machine sprites.", "return", "{"]
-    lines += [entries[name] for name in MACHINES if name in entries] + ["}"]
-    manifest.write_text("\n".join(lines) + "\n")
+    # each mod has its own manifest; machines that were not rendered this run keep the entry they already have
+    for out in sorted({out_dir(name) for name in names}):
+        manifest = out / "manifest.lua"
+        entries = {}
+        if manifest.exists():
+            for line in manifest.read_text().splitlines():
+                if line.startswith('  ["'):
+                    entries[line.split('"')[1]] = line
+        for name in (n for n in names if out_dir(n) == out):
+            info = pack(name, frames_dir)
+            light = "{%s, %s, %s}" % info["light"] if info["light"] else "nil"
+            entries[name] = (f'  ["{name}"] = {{width = {info["width"]}, height = {info["height"]}, '
+                         f'shift = {{{info["shift"][0]}, {info["shift"][1]}}}, frame_count = {info["frames"]}, '
+                         f'line_length = {info["columns"]}, glow_frames = {info["glow_frames"]}, light = {light}, '
+                         f'shadow_width = {info["shadow_width"]}, shadow_height = {info["shadow_height"]}, '
+                         f'shadow_shift = {{{info["shadow_shift"][0]}, {info["shadow_shift"][1]}}}}},')
+            print(name, info)
+        lines = ["-- Generated by tools/render_machines.py. Sizes and shifts of the rendered machine sprites.", "return", "{"]
+        lines += [entries[name] for name in MACHINES if name in entries] + ["}"]
+        manifest.write_text("\n".join(lines) + "\n")
 
 
 if __name__ == "__main__" and not bpy:

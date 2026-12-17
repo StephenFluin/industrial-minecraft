@@ -15,6 +15,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter
 ROOT = Path(__file__).resolve().parent.parent
 ENTITY = ROOT / "graphics" / "entity" / "custom"
 ICONS = ROOT / "graphics" / "icons"
+RS_ICONS = ROOT.parent / "refined-storage-network" / "graphics" / "icons"   # the storage mod in this repository
 SS = 3
 
 
@@ -133,7 +134,7 @@ def storage_disk(tier, tint):
     for k in range(3):
         d.line(S(19, 35 + k * 6, 45, 35 + k * 6), fill=shade(tint, 0.55), width=SS)
     d.polygon(S(54, 50, 54, 56, 48, 56), fill=(0, 0, 0, 0))
-    down(img).save(ICONS / f"storage-disk-{tier}.png")
+    down(img).save(RS_ICONS / f"storage-disk-{tier}.png")
 
 
 def main():

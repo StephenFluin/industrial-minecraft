@@ -18,7 +18,9 @@ from pathlib import Path
 from PIL import Image, ImageChops
 
 ROOT = Path(__file__).resolve().parent.parent
-SHEETS = ROOT / "graphics" / "entity" / "rendered"
+# this mod's rendered machines and the storage machines of refined-storage-network, in the same repository
+SHEET_DIRS = [ROOT / "graphics" / "entity" / "rendered",
+              ROOT.parent / "refined-storage-network" / "graphics" / "entity" / "rendered"]
 OUT = ROOT / "docs" / "animations"
 PX_PER_TILE = 64
 GROUND = (96, 78, 48)
@@ -30,7 +32,9 @@ DEFAULT_TINT = (0.9, 0.55, 0.2)
 
 def manifest():
     entries = {}
-    for line in (SHEETS / "manifest.lua").read_text().splitlines():
+    lines = [(sheets, line) for sheets in SHEET_DIRS if (sheets / "manifest.lua").exists()
+             for line in (sheets / "manifest.lua").read_text().splitlines()]
+    for sheets, line in lines:
         found = re.match(r'\s*\["([\w-]+)"\] = \{(.*)\},?$', line)
         if not found:
             continue
@@ -39,6 +43,7 @@ def manifest():
         for key in ("shift", "shadow_shift"):
             x, y = re.search(key + r" = \{(-?[\d.]+), (-?[\d.]+)\}", body).groups()
             info[key] = (float(x), float(y))
+        info["sheets"] = sheets
         entries[found.group(1)] = info
     return entries
 
@@ -52,6 +57,7 @@ def frames_of(name, info):
     """The machine's working animation as RGB frames on a ground-coloured canvas."""
     width, height, count = int(info["width"]), int(info["height"]), int(info["frame_count"])
     columns = int(info["line_length"])
+    SHEETS = info["sheets"]
     body = cells(Image.open(SHEETS / f"{name}.png").convert("RGBA"), width, height, count, columns)
     mask = Image.open(SHEETS / f"{name}-mask.png").convert("RGBA").crop((0, 0, width, height))
     tint = Image.new("RGBA", mask.size, tuple(int(255 * c) for c in TINTS.get(name, DEFAULT_TINT)) + (255,))

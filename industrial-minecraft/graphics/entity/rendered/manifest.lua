@@ -9,12 +9,6 @@ return
   ["injector"] = {width = 188, height = 228, shift = {0.0, -0.4062}, frame_count = 32, line_length = 8, glow_frames = 32, light = {0.75, 1.0, 0.25}, shadow_width = 236, shadow_height = 218, shadow_shift = {0.25, -0.2031}},
   ["dissolver"] = {width = 316, height = 358, shift = {0.0, -0.6281}, frame_count = 32, line_length = 8, glow_frames = 32, light = {0.45, 1.0, 0.3}, shadow_width = 360, shadow_height = 346, shadow_shift = {0.25, -0.4094}},
   ["farm"] = {width = 188, height = 218, shift = {0.0, -0.4844}, frame_count = 32, line_length = 8, glow_frames = 32, light = {0.7, 1.0, 0.35}, shadow_width = 226, shadow_height = 216, shadow_shift = {0.1406, -0.2188}},
-  ["controller"] = {width = 252, height = 302, shift = {0.0, -0.6844}, frame_count = 32, line_length = 8, glow_frames = 32, light = {0.3, 0.8, 1.0}, shadow_width = 286, shadow_height = 274, shadow_shift = {0.1719, -0.4344}},
-  ["interface"] = {width = 60, height = 92, shift = {0.0, -0.3937}, frame_count = 1, line_length = 1, glow_frames = 1, light = nil, shadow_width = 104, shadow_height = 78, shadow_shift = {0.2188, -0.0969}},
-  ["disk-drive"] = {width = 60, height = 90, shift = {0.0, -0.3781}, frame_count = 1, line_length = 1, glow_frames = 1, light = nil, shadow_width = 100, shadow_height = 92, shadow_shift = {0.2812, -0.05}},
-  ["request-monitor"] = {width = 56, height = 92, shift = {0.0, -0.45}, frame_count = 1, line_length = 1, glow_frames = 1, light = nil, shadow_width = 112, shadow_height = 66, shadow_shift = {0.375, -0.1531}},
-  ["importer"] = {width = 76, height = 90, shift = {0.0, -0.1531}, frame_count = 4, line_length = 4, glow_frames = 4, light = nil, shadow_width = 76, shadow_height = 84, shadow_shift = {0.125, -0.0438}},
-  ["exporter"] = {width = 76, height = 90, shift = {0.0, -0.1531}, frame_count = 4, line_length = 4, glow_frames = 4, light = nil, shadow_width = 76, shadow_height = 84, shadow_shift = {0.125, -0.0438}},
   ["energizing-orb"] = {width = 176, height = 244, shift = {0.0, -0.6562}, frame_count = 32, line_length = 8, glow_frames = 32, light = {0.78, 0.6, 1.0}, shadow_width = 254, shadow_height = 190, shadow_shift = {0.5156, -0.0781}},
   ["energizing-rod"] = {width = 48, height = 136, shift = {0.0, -0.75}, frame_count = 1, line_length = 1, glow_frames = 1, light = nil, shadow_width = 90, shadow_height = 60, shadow_shift = {0.2969, -0.0938}},
 }
