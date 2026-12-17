@@ -6,7 +6,9 @@
 Zips are uploaded in the order given (for the fabricator: the Factorio 2.0 zip, then the 2.1 zip). The mod name and
 version come from each zip's info.json. A mod already on the portal gets a new release; a mod that is not there yet is
 published, with its folder's README as the description (relative links pointed at GitHub), the repository as its
-source, and the MIT licence if its folder has an MIT LICENSE file. A version the portal already has is refused, so
+source, and the MIT licence if its folder has an MIT LICENSE file. After an upload, a mod whose portal source link
+is not its folder in this repository has it corrected (this needs the key's "ModPortal: Edit Mods" usage; without
+it the script says so and carries on). A version the portal already has is refused, so
 bump the version first (see CLAUDE.md).
 
 The API key comes from https://factorio.com/profile ("API keys"); it needs the "ModPortal: Upload Mods" usage, and
@@ -63,6 +65,22 @@ def portal_description(folder):
     return re.sub(r"\[([^\]]*)\]\(([^)\s]+)\)", absolute, text)
 
 
+def fix_source_url(name, headers):
+    """Point the mod's portal source link at its folder in this repository."""
+    want = f"{GITHUB}/tree/main/{name}"
+    have = requests.get(f"{PORTAL}/api/mods/{name}/full", timeout=30).json().get("source_url")
+    if have == want:
+        return
+    response = requests.post(f"{PORTAL}/api/v2/mods/edit_details", data={"mod": name, "source_url": want},
+                             headers=headers, timeout=60)
+    body = response.json() if response.headers.get("content-type", "").startswith("application/json") else {}
+    if response.ok and "error" not in body:
+        print(f"  source link: {have or 'none'} -> {want}")
+    else:
+        print(f"  could not update the source link ({body.get('error', response.status_code)}): give the API key the "
+              f"\"ModPortal: Edit Mods\" usage, or set it on the portal to {want}")
+
+
 def check(response, step):
     body = response.json() if response.headers.get("content-type", "").startswith("application/json") else {}
     if not response.ok or "error" in body:
@@ -112,6 +130,7 @@ def main():
         with open(zip_path, "rb") as f:
             check(requests.post(upload_url, files={"file": f}, data=fields, timeout=600), "upload")
         print(f"  done: {PORTAL}/mod/{name}")
+        fix_source_url(name, headers)
 
 
 if __name__ == "__main__":

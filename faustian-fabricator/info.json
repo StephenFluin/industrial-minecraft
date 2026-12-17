@@ -5,5 +5,6 @@
     "author": "Stephen",
     "factorio_version": "2.1",
     "dependencies": ["base >= 2.0.0"],
+    "homepage": "https://github.com/StephenFluin/stephens-factorio-mods/tree/main/faustian-fabricator",
     "description": "A cursed 3x3 machine that levels up over time, trading power for ever-greater output."
 }
