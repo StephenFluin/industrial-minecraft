@@ -9,7 +9,7 @@ published, with its folder's README as the description (relative links pointed a
 source, and the MIT licence if its folder has an MIT LICENSE file. After an upload, a mod whose portal source link
 is not its folder in this repository has it corrected (this needs the key's "ModPortal: Edit Mods" usage; without
 it the script says so and carries on). A version the portal already has is refused, so
-bump the version first (see CLAUDE.md).
+bump the version first (see Versions in the README).
 
 The API key comes from https://factorio.com/profile ("API keys"); it needs the "ModPortal: Upload Mods" usage, and
 "ModPortal: Publish Mods" for a mod's first upload. It is read from FACTORIO_API_KEY (or MOD_UPLOAD_API_KEY), or else

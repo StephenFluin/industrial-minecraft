@@ -24,7 +24,6 @@ SUPPORTED_FACTORIO_VERSIONS = ("2.0", "2.1")
 EXCLUDE_PATTERNS = (
     ".git/**",
     ".github/**",
-    ".gemini/**",
     "dist/**",
     "__pycache__/**",
     ".vscode/**",

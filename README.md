@@ -40,4 +40,15 @@ python3 tools/upload_mod.py refined-storage-factorio/dist/refined-storage-factor
 ```
 
 Several zips upload in the order given (the fabricator's 2.0 zip, then its 2.1 zip). `--dry-run` shows what would
-happen. A version the portal already has is refused: every change bumps the mod's version (see `CLAUDE.md`).
+happen. A version the portal already has is refused, which is why every change bumps the version (below).
+
+## Versions
+
+Bump a mod's version whenever you change it, in the same commit as the change: its `info.json` and a new entry at
+the top of its `changelog.txt`. A version that is not released yet can take further changes in the same entry; once
+a version is on the mod portal, the next change starts a new one.
+
+- `industrial-minecraft` and `refined-storage-factorio`: the minor version for features and changes, the patch
+  version for fixes.
+- `faustian-fabricator`: every release ships two zips, for Factorio 2.0 and 2.1. Bump the minor version and add both
+  changelog entries (`x.y.1` for 2.1, `x.y.0` for 2.0); see its README.
