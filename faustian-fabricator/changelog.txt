@@ -1,4 +1,17 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.3.1
+Date: 2026-12-17
+  Info:
+    - Release for Factorio 2.1. Same changes as 0.3.0.
+---------------------------------------------------------------------------------------------------
+Version: 0.3.0
+Date: 2026-12-17
+  Changes:
+    - A fabricator whose output is full keeps working and spills what it makes on the ground around it, instead of pausing until there is room. The event log says what was spilled.
+    - The Faustian Fabricator is listed before the assembling machines in the crafting menu.
+  Info:
+    - The source now lives in the faustian-fabricator folder of github.com/StephenFluin/stephens-factorio-mods.
+---------------------------------------------------------------------------------------------------
 Version: 0.2.1
 Date: 2026-10-28
   Info:
