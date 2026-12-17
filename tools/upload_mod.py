@@ -19,6 +19,7 @@ import json
 import os
 import re
 import sys
+import time
 import zipfile
 from pathlib import Path
 
@@ -41,7 +42,7 @@ def read_info(zip_path):
 
 def portal_releases(name):
     """The versions the portal has for a mod, or None if the mod is not on the portal."""
-    response = requests.get(f"{PORTAL}/api/mods/{name}", timeout=30)
+    response = requests.get(f"{PORTAL}/api/mods/{name}", params={"fresh": time.time()}, timeout=30)   # skip the CDN cache
     if response.status_code == 404:
         return None
     response.raise_for_status()
@@ -69,7 +70,7 @@ def portal_description(folder):
 def fix_source_url(name, headers):
     """Point the mod's portal source link at its folder in this repository."""
     want = f"{GITHUB}/tree/main/{name}"
-    have = requests.get(f"{PORTAL}/api/mods/{name}/full", timeout=30).json().get("source_url")
+    have = requests.get(f"{PORTAL}/api/mods/{name}/full", params={"fresh": time.time()}, timeout=30).json().get("source_url")
     if have == want:
         return
     response = requests.post(f"{PORTAL}/api/v2/mods/edit_details", data={"mod": name, "source_url": want},
