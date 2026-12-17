@@ -1,6 +1,8 @@
 -- Control stage: The logic of the machine
 -- Every tick, we update our machine instances
 
+local util = require("util")
+
 local TICKS_PER_SECOND = 60
 
 -- Safe inventory define
@@ -197,6 +199,8 @@ local function repair_machine(machine)
     return machine
 end
 
+local adopt_all_unknown   -- defined below, with the build and removal handlers
+
 -- Initialize storage. Machines are keyed by unit_number.
 local function init_storage()
     storage.idle_machines = storage.idle_machines or {}
@@ -213,9 +217,14 @@ script.on_configuration_changed(function()
         end
     end
     storage.idle_machines = machines
+    adopt_all_unknown()
 end)
 
--- Progress saved on a mined machine's item, restored when it is placed again
+-- The bargain is bound to the spot where the fabricator stands. A player or robot that picks it up
+-- breaks the bargain: the machine starts over at level 1 wherever it is placed next. Other mods that
+-- move entities (warp drives, ship and surface mods) clone them, and the bargain moves with the clone.
+--
+-- Fabricators mined before 0.4.0 carry their progress on the item; placing one resumes it.
 local SAVED_FIELDS = {"level", "pending_upgrades", "speed_upgrade_count", "level_progress_ticks", "total_operating_ticks", "item_pool"}
 
 local function find_fabricator_stack(inventory)
@@ -237,24 +246,29 @@ local function saved_progress(event)
     return nil
 end
 
+local function new_machine(entity)
+    local machine = {
+        entity = entity,
+        total_operating_ticks = 0,
+        level_progress_ticks = 0,
+        level = 1,
+        pending_upgrades = 0,
+        speed_upgrade_count = 0,
+        generation_tick_rate = get_base_generation_tick_rate(),
+        next_generation_tick = game.tick + get_base_generation_tick_rate(),
+        item_pool = {"iron-ore", "copper-ore"},
+        log = {}
+    }
+    machine_log(machine, {"faustian-fabricator.log-initialized"})
+    return machine
+end
+
 -- Register new machines
 local function on_entity_built(event)
     local entity = event.entity or event.created_entity
-    if entity and entity.name == "faustian-fabricator" then
+    if entity and entity.valid and entity.name == "faustian-fabricator" then
         init_storage()
-        local machine = {
-            entity = entity,
-            total_operating_ticks = 0,
-            level_progress_ticks = 0,
-            level = 1,
-            pending_upgrades = 0,
-            speed_upgrade_count = 0,
-            generation_tick_rate = get_base_generation_tick_rate(),
-            next_generation_tick = game.tick + get_base_generation_tick_rate(),
-            item_pool = {"iron-ore", "copper-ore"},
-            log = {}
-        }
-        machine_log(machine, {"faustian-fabricator.log-initialized"})
+        local machine = new_machine(entity)
         local saved = saved_progress(event)
         if saved then
             for _, field in pairs(SAVED_FIELDS) do
@@ -268,27 +282,79 @@ local function on_entity_built(event)
     end
 end
 
-script.on_event(defines.events.on_built_entity, on_entity_built, {{filter = "name", name = "faustian-fabricator"}})
-script.on_event(defines.events.on_robot_built_entity, on_entity_built, {{filter = "name", name = "faustian-fabricator"}})
-script.on_event(defines.events.script_raised_built, on_entity_built, {{filter = "name", name = "faustian-fabricator"}})
+local FILTER = {{filter = "name", name = "faustian-fabricator"}}
+script.on_event(defines.events.on_built_entity, on_entity_built, FILTER)
+script.on_event(defines.events.on_robot_built_entity, on_entity_built, FILTER)
+script.on_event(defines.events.on_space_platform_built_entity, on_entity_built, FILTER)
+script.on_event(defines.events.script_raised_built, on_entity_built, FILTER)
+script.on_event(defines.events.script_raised_revive, on_entity_built, FILTER)
 
+-- A mod moved or copied the fabricator: the bargain goes with it. The original's record is dropped
+-- once the original is gone (warp drives destroy it right after cloning).
+script.on_event(defines.events.on_entity_cloned, function(event)
+    local source, destination = event.source, event.destination
+    if not (destination and destination.valid) then return end
+    init_storage()
+    local machine = source and source.valid and storage.idle_machines[source.unit_number]
+    if not machine then
+        storage.idle_machines[destination.unit_number] = new_machine(destination)
+        return
+    end
+    local copy = {}
+    for key, value in pairs(machine) do
+        if key ~= "entity" and type(value) == "table" then
+            copy[key] = util.table.deepcopy(value)
+        else
+            copy[key] = value
+        end
+    end
+    copy.entity = destination
+    storage.idle_machines[destination.unit_number] = copy
+end, FILTER)
+
+-- Picking it up breaks the bargain: the item stays plain, and a levelled machine says so.
 local function on_entity_mined(event)
     local machine = storage.idle_machines and storage.idle_machines[event.entity.unit_number]
     if not machine then return end
     storage.idle_machines[event.entity.unit_number] = nil
-
-    -- Fresh machines stay plain so they stack with newly crafted ones
-    if machine.level <= 1 and machine.pending_upgrades == 0 and #machine.item_pool <= 2 then return end
-    local stack = find_fabricator_stack(event.buffer)
-    if not stack then return end
-    local tags = {}
-    for _, field in pairs(SAVED_FIELDS) do tags[field] = machine[field] end
-    stack.tags = tags
-    stack.custom_description = {"faustian-fabricator.saved-description", machine.level, machine.pending_upgrades, #machine.item_pool}
+    local player = event.player_index and game.get_player(event.player_index)
+    if player and (machine.level > 1 or machine.total_operating_ticks > 0) then
+        player.create_local_flying_text{text = {"faustian-fabricator.bargain-broken", machine.level}, position = event.entity.position}
+    end
 end
 
-script.on_event(defines.events.on_player_mined_entity, on_entity_mined, {{filter = "name", name = "faustian-fabricator"}})
-script.on_event(defines.events.on_robot_mined_entity, on_entity_mined, {{filter = "name", name = "faustian-fabricator"}})
+local function on_entity_removed(event)
+    if storage.idle_machines and event.entity then storage.idle_machines[event.entity.unit_number] = nil end
+end
+
+script.on_event(defines.events.on_player_mined_entity, on_entity_mined, FILTER)
+script.on_event(defines.events.on_robot_mined_entity, on_entity_mined, FILTER)
+script.on_event(defines.events.on_space_platform_mined_entity, on_entity_mined, FILTER)
+script.on_event(defines.events.on_entity_died, on_entity_removed, FILTER)
+script.on_event(defines.events.script_raised_destroy, on_entity_removed, FILTER)
+
+-- A fabricator the script has no record of (placed or moved in a way no event reported) gets a fresh
+-- bargain instead of standing dead without its window.
+local function adopt_unknown(entity)
+    if not (entity and entity.valid and entity.name == "faustian-fabricator") then return nil end
+    init_storage()
+    local machine = storage.idle_machines[entity.unit_number]
+    if machine and machine.entity.valid then return machine end
+    machine = new_machine(entity)
+    machine_log(machine, {"faustian-fabricator.log-adopted"})
+    storage.idle_machines[entity.unit_number] = machine
+    return machine
+end
+
+adopt_all_unknown = function()
+    for _, surface in pairs(game.surfaces) do
+        for _, entity in pairs(surface.find_entities_filtered{name = "faustian-fabricator"}) do
+            adopt_unknown(entity)
+        end
+    end
+end
+
+script.on_nth_tick(600, adopt_all_unknown)
 
 -- Helper to find machine data
 local function get_machine(unit_number)
@@ -440,7 +506,7 @@ script.on_event(defines.events.on_gui_opened, function(event)
     if not event.entity or event.entity.name ~= "faustian-fabricator" then return end
     
     local player = game.get_player(event.player_index)
-    local machine = get_machine(event.entity.unit_number)
+    local machine = adopt_unknown(event.entity)
     if not machine then return end
 
     local relative = player.gui.relative
@@ -605,3 +671,14 @@ script.on_event(defines.events.on_runtime_mod_setting_changed, function(event)
         end
     end
 end)
+
+-- Read-only view of a fabricator's bargain, for other mods and tests.
+remote.add_interface("faustian-fabricator", {
+    get_bargain = function(entity)
+        local machine = entity and entity.valid and storage.idle_machines and storage.idle_machines[entity.unit_number]
+        if not machine then return nil end
+        return {level = machine.level, pending_upgrades = machine.pending_upgrades, speed_upgrade_count = machine.speed_upgrade_count,
+            level_progress_ticks = machine.level_progress_ticks, total_operating_ticks = machine.total_operating_ticks,
+            item_pool = util.table.deepcopy(machine.item_pool)}
+    end
+})

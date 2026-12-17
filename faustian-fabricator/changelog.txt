@@ -1,4 +1,18 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.4.1
+Date: 2026-12-17
+  Info:
+    - Release for Factorio 2.1. Same changes as 0.4.0.
+---------------------------------------------------------------------------------------------------
+Version: 0.4.0
+Date: 2026-12-17
+  Changes:
+    - The bargain is bound to where the fabricator stands. Picking it up, by hand or by robot, breaks it: the fabricator starts over at level 1 wherever it is placed next. Fabricators already carrying their progress from 0.2 or 0.3 still resume it when placed.
+  Bugfixes:
+    - A fabricator moved by another mod (such as Warp Drive Machine warping a ship) keeps its level, upgrades, item pool and progress, and keeps working. Before, it stopped and lost its window.
+    - A fabricator the mod has no record of, however it got there, is taken up as a new machine within ten seconds or when it is opened, instead of standing idle without its window.
+    - Fabricators built or mined by space platforms, or removed by other mods, are tracked.
+---------------------------------------------------------------------------------------------------
 Version: 0.3.1
 Date: 2026-12-17
   Info:
